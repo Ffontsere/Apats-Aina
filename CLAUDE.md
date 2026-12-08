@@ -1,0 +1,40 @@
+# Àpats Aina
+
+PWA familiar per planificar els àpats de l'Aina: menú escolar del mes, sopars i dinars de cap de setmana i vacances proposats automàticament, postres de temporada, valoracions, inventari, llista de la compra i tiquets. Un sol `index.html` (HTML + CSS + JS, sense build), publicat amb GitHub Pages des de `main`.
+
+**Idioma:** respon sempre en català, curt i directe. La interfície és en català.
+
+## Estructura (`index.html`)
+
+- Dades fixes al codi: `SCHOOL_MENUS` (menú de maig 2026, de reserva), `RECIPES`, `DEFAULT_DINNERS`, `WEEKEND_LUNCHES`, `DESSERTS`, `SCHOOL_VACATIONS`, `KEY_ING` / `DISH_EXPAND`.
+- Els mesos nous **no** es posen al codi: s'importen amb «Importar menú mensual» (`importMonthlyMenu()`), un JSON `{month, school, dinners, weekendLunches, desserts}` que va a `state.menus[YYYY-MM]`. Després `regenerateMonth()` completa els sopars i dinars que falten. El JSON el prepara la skill «apats-aina-menu-mensual».
+- Accés a menús: `getSchoolMenu()` mira primer `state.menus` i després el codi. Dia lliure (`isFreeDay()`): cap de setmana, festiu escolar o vacances; un menú escolar real sempre mana.
+- Algoritme de propostes: `pickMeal()` puntua totes les receptes amb `scoreDinnerForSchoolLunch()` i penalitzacions; `smartDinnerSuggestion()`, `smartWeekendLunch()`, `smartDessert()`. Recàlcul en cadena: `cascadeRecompute()`.
+- Sincronia: un GitHub Gist (`GIST_ID`, fitxer `state.json`) amb `apiGet()` / `apiPut()`, reintents (`fetchWithRetry`), fusió a tres bandes (`mergeStates(base, local, remote)`) i còpia local `aina_state_cache_v1`. `validateState()` sanitza el que arriba.
+- Manifest de la PWA generat inline al `<head>`. No hi ha service worker.
+
+## Regles de l'algoritme (no es canvien sense que Francesc ho demani)
+
+- El sopar complementa el dinar (Plat Harvard): **cap categoria de proteïna (peix, carn, ou) ni de carbohidrat (pasta, arròs, llegum, patata) repetida respecte del dinar del dia** (`VETO`, que cap bonus pot superar).
+- Dinar i sopar del mateix dia mai són la mateixa recepta.
+- Penalitzacions: recepta usada els últims 14 dies (−300), mateixa proteïna que el sopar veí (−500), proteïna del dinar escolar d'ahir o de demà (−200), ingredient principal compartit amb el dinar (−400; tomàquet −40), ingredient repetit amb el sopar d'ahir (−100).
+- Màxims setmanals: `WEEK_MAX = {peix:3, carn:4, ou:4}`; llegum fins a 3.
+- Desempat estable amb `hashStr(id + dia)`: la mateixa entrada ha de donar la mateixa proposta.
+- Postres: fruita com a norma i de temporada; làctic puntual, mai dos el mateix dia i com a màxim ~2 sopars per setmana.
+- Receptes **sense mantega**. Al peix, el pas de comprovar que no queden espines.
+- Un plat triat a mà (`mealOverrides`) mai el sobreescriu un recàlcul.
+
+## Dades i seguretat
+
+- La clau del Gist (token de GitHub) la posa l'usuari a la pantalla d'entrada i es desa només a `localStorage` (`aina_auth`). **Mai** al codi, als commits ni a la consola: el repo és públic.
+- Un canvi a l'estructura de `state` ha de continuar carregant els estats antics (passa per `validateState()`) i s'ha d'afegir a `mergeStates()`.
+- Cap esborrat de dades sense `appConfirm()`.
+
+## Com fer un canvi
+
+1. Branca nova, mai directament a `main` (un ganxo ho impedeix). Mostra el diff abans del commit.
+2. Canvis concrets: el text que substitueixes ha d'aparèixer una sola vegada. Res de reescriure el fitxer sencer.
+3. Sintaxi i proves: el ganxo de Claude Code passa `node --check` a cada `<script>` i `npm test` després de cada edició d'`index.html` (cal `npm ci` la primera vegada). GitHub Actions («Proves») les repeteix a cada push.
+4. `npm test` genera maig del 2026 (escola) i agost del 2026 (vacances) i comprova les regles d'aquest fitxer: veto, mateixa recepta, ingredient compartit, proteïna en sopars seguits, 14 dies, màxims setmanals, postres, mantega i espines, determinisme i plats triats a mà. També cobreix `validateState()` i `mergeStates()`. `tests/load-app.mjs` carrega funcions d'`index.html` pel nom, amb les seves dependències. Funció nova o regla nova: afegeix-ne el cas a `tests/`.
+5. Prova a Playwright amb un estat inventat; mai el Gist real.
+6. Commit en català i PR amb què ha de comprovar Francesc al mòbil.

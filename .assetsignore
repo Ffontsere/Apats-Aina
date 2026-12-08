@@ -1,0 +1,11 @@
+# Cloudflare (Workers Builds): només es publica l'app, no les eines de desenvolupament
+.git
+.github
+.claude
+node_modules
+tests
+package.json
+package-lock.json
+CLAUDE.md
+.gitignore
+.wrangler
