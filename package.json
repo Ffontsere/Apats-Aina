@@ -1,0 +1,12 @@
+{
+  "name": "apats-aina",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "TZ=Europe/Madrid node --test \"tests/*.test.mjs\""
+  },
+  "devDependencies": {
+    "acorn": "^8.14.0",
+    "acorn-walk": "^8.3.4"
+  }
+}

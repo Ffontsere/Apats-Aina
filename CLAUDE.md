@@ -34,7 +34,7 @@ PWA familiar per planificar els àpats de l'Aina: menú escolar del mes, sopars 
 
 1. Branca nova, mai directament a `main` (un ganxo ho impedeix). Mostra el diff abans del commit.
 2. Canvis concrets: el text que substitueixes ha d'aparèixer una sola vegada. Res de reescriure el fitxer sencer.
-3. Sintaxi: el ganxo de Claude Code passa `node --check` a cada `<script>` després de cada edició.
-4. Si toques l'algoritme: genera un mes sencer abans i després (amb Node o Playwright i un menú d'exemple) i comprova que no hi ha vetos trencats ni màxims setmanals superats.
+3. Sintaxi i proves: el ganxo de Claude Code passa `node --check` a cada `<script>` i `npm test` després de cada edició d'`index.html` (cal `npm ci` la primera vegada). GitHub Actions («Proves») les repeteix a cada push.
+4. `npm test` genera maig del 2026 (escola) i agost del 2026 (vacances) i comprova les regles d'aquest fitxer: veto, mateixa recepta, ingredient compartit, proteïna en sopars seguits, 14 dies, màxims setmanals, postres, mantega i espines, determinisme i plats triats a mà. També cobreix `validateState()` i `mergeStates()`. `tests/load-app.mjs` carrega funcions d'`index.html` pel nom, amb les seves dependències. Funció nova o regla nova: afegeix-ne el cas a `tests/`.
 5. Prova a Playwright amb un estat inventat; mai el Gist real.
 6. Commit en català i PR amb què ha de comprovar Francesc al mòbil.

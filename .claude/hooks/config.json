@@ -1,1 +1,10 @@
-{}
+{
+  "afterEdit": [
+    {
+      "when": "index.html",
+      "run": "npm test",
+      "requires": "node_modules",
+      "timeout": 120
+    }
+  ]
+}
