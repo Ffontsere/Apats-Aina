@@ -3440,7 +3440,9 @@ function renderWeek(){
     birthNotice.className = 'edit-btn';
     birthNotice.textContent = '🎂 Posa la data de naixement de l\'Aina perquè les regles segueixin la seva edat';
     birthNotice.onclick = askBirth;
-    el.parentNode.insertBefore(birthNotice, el);
+    birthNotice.style.cssText = 'margin:8px 16px;width:auto;flex:none;';
+    const main = document.querySelector('main');   // fora del desplaçament: la vista salta a avui
+    main.parentNode.insertBefore(birthNotice, main);
   }
   birthNotice.style.display = state.birth ? 'none' : '';
 
