@@ -1222,6 +1222,7 @@ nav.tabs{
    ║    inventory:      [ {cat,name,qty} ],                               ║
    ║    shopDone:       { "ingredient name": true },                      ║
    ║    dishes:         { "meu-...": {name,cats,ingredients,propose} },   ║
+   ║    birth:          "YYYY-MM-DD" (naixement; regles per edat)         ║
    ║    menus:          { "YYYY-MM": {school,dinners,weekendLunches} },   ║
    ║    updatedAt:      timestamp                                         ║
    ║  }                                                                   ║
@@ -1885,7 +1886,7 @@ function isFreeDay(dateKey){
 const ALL_MONTHS = [1,2,3,4,5,6,7,8,9,10,11,12];
 const DESSERTS = {
   "platan":         {name:"Plàtan",                cats:["fruita"], months:ALL_MONTHS, tip:"A trossets"},
-  "poma":           {name:"Poma",                  cats:["fruita"], months:[1,2,3,4,5,9,10,11,12], tip:"Ratllada, a làmines molt fines o cuita"},
+  "poma":           {name:"Poma",                  cats:["fruita"], months:[1,2,3,4,5,9,10,11,12], tip:"Ratllada, a làmines molt fines o cuita", tip3:"A làmines fines"},
   "pera":           {name:"Pera",                  cats:["fruita"], months:[1,2,8,9,10,11,12], tip:"Ben madura i a trossets"},
   "taronja":        {name:"Taronja",               cats:["fruita"], months:[1,2,3,4,5,11,12], tip:"Sense pinyols i a trossets"},
   "mandarina":      {name:"Mandarina",             cats:["fruita"], months:[1,2,3,11,12], tip:"Sense pinyols i a trossets"},
@@ -2028,6 +2029,67 @@ function saveDish({name, cats, ingredients, propose}, currentId){
   syncDishes();
   return id;
 }
+/* ======================================================================
+   REGLES PER EDAT — s'apliquen segons els anys que té l'Aina el DIA de l'àpat.
+   Racions, pes en cru:
+   · 0-3: ASPCAT, «Recomanacions per a l'alimentació en la primera infància».
+   · 3-6 i 7-12: ASPCAT, «Taula orientativa de gramatges en funció del grup d'edat» (maig 2020).
+   Les freqüències setmanals (WEEK_MAX, RED_MAX) són les mateixes a les dues guies.
+   La data de naixement és a state.birth, mai al codi: el repo és públic.
+   Sense data valen les regles de menys de 3 anys, les més prudents.
+   ====================================================================== */
+const AGE_RULES = [
+  // verdMax: grams d'espinacs i bledes al dia (nitrats, fins als 3 anys)
+  // protDia: racions de carn, peix o ou al dia
+  {from:0,  label:'menys de 3 anys', verdMax:45, protDia:1,
+   racio:{carn:'carn 30-35 g', peix:'peix 30-35 g', ou:'1 ou petit o mitjà', llegum:'llegum sec 30 g (cuit, 60-70 g)'}},
+  {from:3,  label:'de 3 a 6 anys', protDia:2,
+   racio:{carn:'carn sense os 40-50 g', peix:'peix 50-60 g', ou:'1 ou petit', llegum:'llegum sec 30-50 g', pasta:'pasta 50-60 g', arros:'arròs 50-60 g', patata:'patata 150-200 g'}},
+  {from:7,  label:'de 7 a 12 anys', protDia:2,
+   racio:{carn:'carn sense os 60-80 g', peix:'peix 70-90 g', ou:'1 o 2 ous', llegum:'llegum sec 50-60 g', pasta:'pasta 60-80 g', arros:'arròs 60-80 g', patata:'patata 200-250 g'}},
+  {from:13, label:'a partir de 13 anys', protDia:2, racio:{}}      // fora de les taules desades
+];
+const CUT_AGE = 6;          // fins aquí, fruita tallada perquè no ennuegui (AEP)
+const MERCURY_AGE = 10;     // fins aquí, cap peix gros amb mercuri (AESAN)
+function parseBirth(text){
+  const m = /^\s*(\d{1,2})[\/.\- ](\d{1,2})[\/.\- ](\d{4})\s*$/.exec(text||'');
+  if(!m) return null;
+  const k = `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  const d = new Date(k+'T12:00:00');
+  return !isNaN(d) && fmtDate(d)===k && m[3]>='2010' && k<=todayKey() ? k : null;
+}
+function ageOn(dateKey){
+  const b = state.birth;
+  if(!b) return null;
+  return Number(dateKey.slice(0,4)) - Number(b.slice(0,4)) - (dateKey.slice(5) < b.slice(5) ? 1 : 0);
+}
+function ageRules(dateKey){
+  const a = ageOn(dateKey) ?? 0;
+  return AGE_RULES.filter(r => a >= r.from).pop() || AGE_RULES[0];
+}
+/* Fins als 3 anys, espinacs i bledes compten junts: mai als dos àpats del dia. */
+function sharesLeafy(ingA, ingB, dateKey){
+  const leafy = s => s.has('espinacs') || s.has('bledes');
+  return !!ageRules(dateKey).verdMax && leafy(ingA) && leafy(ingB);
+}
+/* Quantitat a mostrar: el límit de 45 g d'espinacs i bledes puja a una guarnició. */
+function ingQty(ing, dateKey){
+  return ing.q==='45g' && /espinac|bled/i.test(ing.n) && !ageRules(dateKey).verdMax ? '60g' : ing.q;
+}
+function dessertTip(p, dateKey){
+  const a = ageOn(dateKey) ?? 0;
+  return a >= CUT_AGE ? '' : (a >= 3 && p.tip3) || p.tip || '';
+}
+function portionText(id, dateKey){
+  const r = RECIPES[id], rules = ageRules(dateKey), a = ageOn(dateKey);
+  const parts = (r?.cats||[]).map(c => rules.racio[c]).filter(Boolean);
+  return parts.length ? `Ració per a l'Aina (${a===null ? rules.label : a+' anys'}), pes en cru: ${parts.join(', ')}. És orientativa: que mengi segons la gana.` : '';
+}
+/* Peixos grossos amb mercuri: es desaconsellen fins als 10 anys. */
+function hasMercury(name){
+  return /peix espasa|emperador|tonyina vermella|tauro\b|cacon?\b|tintorera|marraix|lluc de riu|\bluci\b/.test(ingredientNorm(name));
+}
+
 /* Plats que la guia 0-3 anys només accepta de tant en tant: per defecte no es proposen. */
 function isOccasional(name){
   return /pernil|botifarra|salsitx|frankfurt|xori|fuet|llonganiss|bacon|embotit|nugget|pizza|kebab|tonyina/.test(ingredientNorm(name));
@@ -2046,16 +2108,19 @@ function setMeal(dateKey, type, id){
   cascadeRecompute(dateKey);
 }
 
-/* Què falta per completar el plat (guia 0-3: verdura i farinaci a cada àpat, i
-   la ració de carn, peix o ou repartida si n'hi ha a dinar i a sopar). */
-function mealSides(id, refCats){
+/* Què falta per completar el plat (verdura i farinaci a cada àpat, i
+   la ració de carn, peix o ou repartida si
+   n'hi ha a dinar i a sopar, mentre l'edat només en demani una al dia). */
+function mealSides(id, refCats, dateKey){
   const r = RECIPES[id]; if(!r) return [];
   const cats = r.cats || [], txt = ingredientNorm(r.ingredients.map(i=>i.n).join(' '));
   const out = [];
   if(!cats.includes('verdura')) out.push('Acompanya-ho amb verdura bullida.');
   if(!cats.some(c=>['pasta','arros','patata'].includes(c)) && !/\bpatat|\bpa torrat/.test(txt)) out.push('Afegeix-hi pa integral.');
   const p = c => (c||[]).some(x=>PROT.includes(x));
-  if(p(cats) && p(refCats)) out.push('Avui ja ha menjat carn, peix o ou: posa-n\'hi la meitat de la ració.');
+  const rules = ageRules(dateKey);
+  if(rules.verdMax && /espinac|bled/.test(txt+' '+ingredientNorm(r.name))) out.push(`Espinacs i bledes: màxim ${rules.verdMax} g al dia fins als 3 anys.`);
+  if(rules.protDia===1 && p(cats) && p(refCats)) out.push('Avui ja ha menjat carn, peix o ou: posa-n\'hi la meitat de la ració.');
   return out;
 }
 
@@ -2152,7 +2217,7 @@ function placeOwnDishes(ym){
       const lunchCats = free ? RECIPES[lunchId].cats : (school.cats || []);
       const lunchIng = keyIngredients(free ? recipeText(lunchId) : (state.mealOverrides[k+'-lunch'] || school.text));
       if(scoreDinnerForSchoolLunch(cats, lunchCats) < 0) continue;
-      if([...ing].some(t => lunchIng.has(t) && !MINOR_ING.has(t))) continue;
+      if([...ing].some(t => lunchIng.has(t) && !MINOR_ING.has(t)) || sharesLeafy(ing, lunchIng, k)) continue;
       const near = [storedDinnerId(shift(k,-1)), storedDinnerId(shift(k,1)), isFreeDay(shift(k,1)) ? storedWeekendLunchId(shift(k,1)) : null];
       const adj = getAdjacentDayProteins(k);
       if(p.some(c => adj.has(c) || near.some(n => prot(n).includes(c)))) continue;
@@ -2604,6 +2669,7 @@ function pickMeal(dateKey, refCats, avoidRecipes, refText){
     // al dinar i al sopar). El tomàquet és "menor" (només −40).
     const rk = recipeKeyIngredients(id);
     rk.forEach(t=>{ if(refKeys.has(t)) score -= MINOR_ING.has(t) ? 40 : 400; });
+    if(sharesLeafy(rk, refKeys, dateKey)) score -= 400;
     // NOU — ingredient principal repetit amb el sopar d'ahir (excepte comuns).
     rk.forEach(t=>{ if(nb.ing.has(t) && !COMMON_ING.has(t)) score -= 100; });
     // NOU — no superar els màxims setmanals de peix/carn/ous; llegum fins a 3.
@@ -2832,6 +2898,8 @@ function mergeStates(base, local, remote){
   const merged = JSON.parse(JSON.stringify(remote));
   const m = (key, depth, keep) => { merged[key] = mergeMap(base?.[key], local?.[key], remote?.[key], depth, keep); };
   m('feedback', 1); m('mealOverrides', 0); m('shopDone', 0); m('dishes', 0); m('menus', 2, true);
+  const birth = local?.birth && local.birth !== base?.birth ? local.birth : (remote?.birth || local?.birth);
+  if(birth) merged.birth = birth;
   // Inventari: llista → mapa per nom, perquè dos mòbils puguin afegir coses alhora
   const byName = list => {
     const o = {}, n = {};
@@ -2968,6 +3036,7 @@ function validateState(raw){
     menus: (raw.menus && typeof raw.menus==='object') ? raw.menus : {},
     updatedAt: typeof raw.updatedAt==='number' ? raw.updatedAt : Date.now()
   };
+  if(/^\d{4}-\d{2}-\d{2}$/.test(raw.birth)) out.birth = raw.birth;
   return out;
 }
 
@@ -3045,10 +3114,12 @@ function appDish({title, name='', cats=null, ingredients=[], propose=null, catsO
         b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
       });
       const occ = isOccasional(n+' '+$('#dish-ing').value);
-      $('#dish-save').disabled = !n || !sel.size;
-      if(!touchedSave) $('#dish-save').checked = !!n && sel.size>0 && !occ;
-      if(!sel.size) $('#dish-save').checked = false;
+      const merc = hasMercury(n+' '+$('#dish-ing').value), petita = (ageOn(todayKey()) ?? 0) < MERCURY_AGE;
+      $('#dish-save').disabled = !n || !sel.size || (merc && petita);
+      if(!touchedSave) $('#dish-save').checked = !!n && sel.size>0 && !occ && !merc;
+      if(!sel.size || (merc && petita)) $('#dish-save').checked = false;
       $('#dish-note').textContent = !n ? '' : !sel.size ? 'Marca què porta per poder-lo proposar.'
+        : merc ? (petita ? 'Peix amb mercuri: cal evitar-lo fins als 10 anys.' : 'Peix amb mercuri: de 10 a 14 anys, com a màxim 120 g al mes.')
         : occ ? 'Embotits, precuinats i tonyina de llauna: millor només de tant en tant.' : '';
     };
     const close = val=>{
@@ -3302,6 +3373,22 @@ function bindWeekContent(el){
   });
 }
 
+async function askBirth(){
+  const text = await appPrompt('Data de naixement de l\'Aina', '', 'dd/mm/aaaa');
+  if(text === null) return;
+  const birth = parseBirth(text);
+  if(!birth){ toast('Data no vàlida. Escriu-la així: dd/mm/aaaa', true); return; }
+  const show = k => k.split('-').reverse().join('/');
+  const prev = state.birth;
+  state.birth = birth;
+  const now = ageRules(todayKey()), next = AGE_RULES.find(r => r.from > now.from);
+  const canvi = next ? ` El ${show((Number(birth.slice(0,4))+next.from)+birth.slice(4))} passarà sola a les de ${next.label.replace(/^de /,'')}.` : '';
+  const ok = await appConfirm(`Va néixer el ${show(birth)}?`, `Ara valen les regles de ${now.label.replace(/^de /,'')}.${canvi}`);
+  if(!ok){ state.birth = prev; return; }
+  scheduleSave();
+  toast('Regles per edat activades ✓');
+  renderWeek();
+}
 function renderWeek(){
   const el = document.getElementById('week-content');
   if(!el) return;
@@ -3344,6 +3431,18 @@ function renderWeek(){
   } else {
     pendingNotice.style.display = 'none';
   }
+
+  // Sense data de naixement l'app no pot canviar de regles per edat: la demana un cop.
+  let birthNotice = document.getElementById('birth-notice');
+  if(!birthNotice){
+    birthNotice = document.createElement('button');
+    birthNotice.id = 'birth-notice';
+    birthNotice.className = 'edit-btn';
+    birthNotice.textContent = '🎂 Posa la data de naixement de l\'Aina perquè les regles segueixin la seva edat';
+    birthNotice.onclick = askBirth;
+    el.parentNode.insertBefore(birthNotice, el);
+  }
+  birthNotice.style.display = state.birth ? 'none' : '';
 
   // Renderitzar contingut
   el.innerHTML = buildWeekHTML(weekStart);
@@ -3443,7 +3542,7 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
         html += `<li>
           <div class="ing-check ${have?'have':'miss'}">${have?'✓':'+'}</div>
           <div class="ing-name">${esc(ing.n)}</div>
-          <div class="ing-qty">${esc(ing.q)}</div>
+          <div class="ing-qty">${esc(ingQty(ing, dateKey))}</div>
         </li>`;
       });
       html += `</ul>`;
@@ -3459,7 +3558,9 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
     if(r && !state.mealOverrides[dateKey+'-'+type+'-custom']){
       const sc = getSchoolMenu(dateKey);
       const ref = type!=='dinner' ? [] : (sc && !sc.festiu) ? (sc.cats||[]) : (RECIPES[storedWeekendLunchId(dateKey)]?.cats||[]);
-      const sides = mealSides(recipeKey, ref);
+      const sides = mealSides(recipeKey, ref, dateKey);
+      const portion = portionText(recipeKey, dateKey);
+      if(portion) sides.unshift(portion);
       if(sides.length) html += `<div class="why">${sides.map(esc).join('<br>')}</div>`;
     }
     // Postres proposats per l'app (dinars lliures i tots els sopars)
@@ -3471,7 +3572,7 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
           ${dessertEmoji(p.cats)} <span id="postre-name">${esc(p.name)}</span>
           <button class="postre-swap" id="postre-swap">↻ canviar</button>
         </div>
-        <div class="postre-tip" id="postre-tip">${esc(p.tip||'')}</div>`;
+        <div class="postre-tip" id="postre-tip">${esc(dessertTip(p, dateKey))}</div>`;
     }
   }
 
@@ -3642,7 +3743,7 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
       const p = DESSERTS[nou];
       box.childNodes[0].textContent = dessertEmoji(p.cats) + ' ';
       document.getElementById('postre-name').textContent = p.name;
-      document.getElementById('postre-tip').textContent = p.tip || '';
+      document.getElementById('postre-tip').textContent = dessertTip(p, dateKey);
       haptic('light');
       scheduleSave();
       renderWeek();

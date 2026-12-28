@@ -23,7 +23,9 @@ PWA familiar per planificar els àpats de l'Aina: menú escolar del mes, sopars 
 - Màxims setmanals: `WEEK_MAX = {peix:3, carn:4, ou:4}`; carn vermella o processada `RED_MAX = 2`; llegum fins a 3.
 - Desempat estable amb `hashStr(id + dia)`: la mateixa entrada ha de donar la mateixa proposta.
 - Postres: fruita com a norma i de temporada; làctic puntual, mai dos el mateix dia i com a màxim ~2 sopars per setmana.
-- Receptes per a menys de 3 anys (guia ASPCAT 0-3): ou ben quallat, espinacs i bledes fins a 45 g al dia, sense sal afegida (caldo sense sal), sense ossos, i talls que no ennueguin. Al peix, el pas de comprovar que no queden espines. L'Aina no té al·lèrgies; la mantega ja no està exclosa.
+- Receptes per a menys de 3 anys (guia ASPCAT 0-3): ou ben quallat, espinacs i bledes fins a 45 g al dia, sense sal afegida (caldo sense sal), sense ossos, i talls que no ennueguin. Al peix, el pas de comprovar que no queden espines. La mantega ja no està exclosa.
+- Regles per edat (`AGE_RULES`, `ageRules(dia)`): valen els anys que té l'Aina el **dia de l'àpat**, i canvien soles als 3, 7 i 13 anys. Racions de les taules de l'ASPCAT; fins als 3, espinacs i bledes mai als dos àpats del dia i una sola ració de carn, peix o ou al dia; fruita tallada fins als 6; cap peix gros amb mercuri fins als 10. Les freqüències setmanals no canvien amb l'edat.
+- La data de naixement és a `state.birth` (la posa l'usuari a l'app). **Mai** al codi, a les proves ni als commits: el repo és públic. Sense data, regles de menys de 3 anys.
 - Una recepta que no s'ha de proposar més porta `retired:true` (tonyina de llauna, embotit): mai s'esborra, l'historial la necessita.
 - Els plats propis segueixen les mateixes regles, cada 15 dies o més i com a màxim 2 per setmana.
 - Un plat triat a mà (`mealOverrides`) mai el sobreescriu un recàlcul. Tampoc els dies passats ni els àpats valorats.
@@ -39,6 +41,6 @@ PWA familiar per planificar els àpats de l'Aina: menú escolar del mes, sopars 
 1. Branca nova, mai directament a `main` (un ganxo ho impedeix). Mostra el diff abans del commit.
 2. Canvis concrets: el text que substitueixes ha d'aparèixer una sola vegada. Res de reescriure el fitxer sencer.
 3. Sintaxi i proves: el ganxo de Claude Code passa `node --check` a cada `<script>` i `npm test` després de cada edició d'`index.html` (cal `npm ci` la primera vegada). GitHub Actions («Proves») les repeteix a cada push.
-4. `npm test` genera maig del 2026 (escola) i agost del 2026 (vacances) i comprova les regles d'aquest fitxer: veto, mateixa recepta, ingredient compartit, proteïna en sopars seguits, 14 dies, màxims setmanals, postres, seguretat de les receptes i espines, carn vermella, plats retirats, plats propis, dies passats, determinisme i plats triats a mà. També cobreix `validateState()` i `mergeStates()`. `tests/load-app.mjs` carrega funcions d'`index.html` pel nom, amb les seves dependències. Funció nova o regla nova: afegeix-ne el cas a `tests/`.
+4. `npm test` genera maig del 2026 (escola) i agost del 2026 (vacances) i comprova les regles d'aquest fitxer: veto, mateixa recepta, ingredient compartit, proteïna en sopars seguits, 14 dies, màxims setmanals, postres, seguretat de les receptes i espines, carn vermella, plats retirats, plats propis, regles per edat, dies passats, determinisme i plats triats a mà. També cobreix `validateState()` i `mergeStates()`. `tests/load-app.mjs` carrega funcions d'`index.html` pel nom, amb les seves dependències. Funció nova o regla nova: afegeix-ne el cas a `tests/`.
 5. Prova a Playwright amb un estat inventat; mai el Gist real. El patró de ruta ha de ser `https://**/*` (`https://**` no intercepta) i el navegador amb un proxy mort.
 6. Commit en català i PR amb què ha de comprovar Francesc al mòbil.

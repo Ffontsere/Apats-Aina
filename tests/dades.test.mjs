@@ -84,3 +84,13 @@ test('plats propis: validateState els neteja, un estat antic no en té i es fusi
   const m = plain(mergeStates(base, { ...base, dishes: { 'meu-a': bo } }, { ...base, dishes: { 'meu-b': bo } }));
   assert.deepEqual(Object.keys(m.dishes).sort(), ['meu-a', 'meu-b']);
 });
+
+test('data de naixement: es valida i cap mòbil la perd', () => {
+  assert.equal(validateState({ birth: '2020-06-10' }).birth, '2020-06-10');
+  assert.equal('birth' in validateState({ birth: 'ahir' }), false);
+  const amb = { ...base, birth: '2020-06-10' };
+  assert.equal(mergeStates(base, amb, base).birth, '2020-06-10', 'posada aquí');
+  assert.equal(mergeStates(base, base, amb).birth, '2020-06-10', 'posada a l\'altre');
+  assert.equal(mergeStates(amb, amb, base).birth, '2020-06-10', 'un mòbil antic l\'ha esborrada');
+  assert.equal(mergeStates(amb, { ...amb, birth: '2020-06-11' }, amb).birth, '2020-06-11', 'corregida aquí');
+});

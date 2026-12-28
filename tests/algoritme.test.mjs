@@ -8,7 +8,7 @@ import { loadApp } from './load-app.mjs';
 const fresh = () => ({ feedback: {}, mealOverrides: {}, inventory: [], shopDone: {}, menus: {}, dishes: {} });
 let avui = '2026-05-01'; // «avui» de les proves: es pot canviar dins d'una prova
 const A = loadApp(
-  ['ensureMonthInState', 'syncDishes', 'saveDish', 'setMeal', 'inferCustomMealCats', 'isOccasional', 'mealSides', 'hasRedMeat', 'recipeText', 'RED_MAX', 'ALGO_V', 'regenerateMonth', 'cascadeRecompute', 'RECIPES', 'DESSERTS', 'SCHOOL_MENUS', 'PROT', 'CARBS', 'WEEK_MAX', 'isFreeDay',
+  ['ageOn', 'ageRules', 'parseBirth', 'portionText', 'dessertTip', 'ingQty', 'hasMercury', 'ensureMonthInState', 'syncDishes', 'saveDish', 'setMeal', 'inferCustomMealCats', 'isOccasional', 'mealSides', 'hasRedMeat', 'recipeText', 'RED_MAX', 'ALGO_V', 'regenerateMonth', 'cascadeRecompute', 'RECIPES', 'DESSERTS', 'SCHOOL_MENUS', 'PROT', 'CARBS', 'WEEK_MAX', 'isFreeDay',
     'getSchoolMenu', 'recipeKeyIngredients', 'keyIngredients', 'MINOR_ING', 'splitSchoolDessert'],
   { provided: { state: fresh(), scheduleSave: () => {}, todayKey: () => avui } },
 );
@@ -308,8 +308,53 @@ test('inferCustomMealCats: plats habituals i casos enganyosos', () => {
 test('mealSides: avisa del que falta i de la ració repartida', () => {
   ctx.state = fresh();
   const peix = desa({ name: 'Rap de la llotja', cats: ['peix'] });
-  const txt = A.mealSides(peix, ['ou']).join(' ');
+  const txt = A.mealSides(peix, ['ou'], '2026-05-01').join(' ');
   assert.match(txt, /verdura/); assert.match(txt, /pa integral/); assert.match(txt, /meitat/);
-  assert.doesNotMatch(A.mealSides(peix, ['llegum']).join(' '), /meitat/);
+  assert.doesNotMatch(A.mealSides(peix, ['llegum'], '2026-05-01').join(' '), /meitat/);
   ctx.state = fresh(); A.syncDishes();
+});
+
+// ---------- regles per edat (data de naixement inventada) ----------
+const ambNaixement = (birth, fn) => { ctx.state = fresh(); ctx.state.birth = birth; try { fn(); } finally { ctx.state = fresh(); A.syncDishes(); } };
+
+test('edat: canvia exactament el dia de l\'aniversari, i el dia que compta és el de l\'àpat', () => {
+  ambNaixement('2020-06-10', () => {
+    assert.equal(A.ageOn('2023-06-09'), 2); assert.equal(A.ageOn('2023-06-10'), 3);
+    assert.equal(A.ageRules('2023-06-09').from, 0); assert.equal(A.ageRules('2023-06-10').from, 3);
+    assert.equal(A.ageRules('2027-06-09').from, 3); assert.equal(A.ageRules('2027-06-10').from, 7);
+    assert.equal(A.ageRules('2033-06-10').from, 13);
+  });
+  ambNaixement('2020-02-29', () => { assert.equal(A.ageOn('2023-02-28'), 2); assert.equal(A.ageOn('2023-03-01'), 3); });
+  ambNaixement(undefined, () => assert.equal(A.ageRules('2040-01-01').from, 0, 'sense data, les més prudents'));
+});
+
+test('edat: ració, meitat de proteïna, espinacs i fruita segons el dia', () => {
+  ambNaixement('2020-06-10', () => {
+    const abans = '2023-06-09', despres = '2023-06-10';
+    const id = desa({ name: 'Peix de prova', cats: ['peix'] });
+    assert.match(A.portionText(id, abans), /2 anys.*peix 30-35 g/); assert.match(A.portionText(id, despres), /3 anys.*peix 50-60 g/);
+    assert.match(A.portionText(id, '2027-06-10'), /peix 70-90 g/);
+    assert.match(A.mealSides(id, ['ou'], abans).join(), /meitat/); assert.doesNotMatch(A.mealSides(id, ['ou'], despres).join(), /meitat/);
+    const esp = Object.keys(R).find((x) => !R[x].retired && R[x].ingredients.some((i) => i.n === 'Espinacs' && i.q === '45g'));
+    const ing = R[esp].ingredients.find((i) => i.n === 'Espinacs');
+    assert.equal(A.ingQty(ing, abans), '45g'); assert.equal(A.ingQty(ing, despres), '60g');
+    assert.match(A.mealSides(esp, [], abans).join(), /45 g/); assert.doesNotMatch(A.mealSides(esp, [], despres).join(), /45 g/);
+    assert.match(A.dessertTip(D.poma, abans), /Ratllada/); assert.equal(A.dessertTip(D.poma, despres), 'A làmines fines');
+    assert.match(A.dessertTip(Object.values(D).find((x) => x.name === 'Raïm'), '2026-06-09'), /quarts/);
+    assert.equal(A.dessertTip(D.poma, '2026-06-10'), '');
+  });
+});
+
+test('edat: fins als 3 anys, espinacs i bledes mai als dos àpats del mateix dia', () => {
+  const fulla = (t) => [...A.keyIngredients(t)].some((x) => x === 'espinacs' || x === 'bledes');
+  for (const [, ym, school] of CASOS) {
+    const M = genera(ym, school);
+    for (const k of diesDe(ym)) assert.ok(!(fulla(dinar(M, k).text) && fulla(R[M.dinners[k]].ingredients.map((i) => i.n).join(' · '))), k);
+  }
+});
+
+test('edat: parseBirth i peixos amb mercuri', () => {
+  assert.equal(A.parseBirth(' 5/3/2020 '), '2020-03-05'); assert.equal(A.parseBirth('05-03-2020'), '2020-03-05');
+  for (const x of ['', null, '31/02/2020', '2020-03-05', '1/1/1999', '1/1/2090']) assert.equal(A.parseBirth(x), null, String(x));
+  assert.ok(A.hasMercury('Emperador a la planxa')); assert.ok(A.hasMercury('Peix espasa')); assert.ok(!A.hasMercury('Lluç al forn'));
 });
