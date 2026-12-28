@@ -1247,14 +1247,17 @@ const SCHOOL_MENUS = {
   "2026-05-29": { text: "Crema de porro i carbassó · Cigrons amb verdura, quinoa i pollastre · Fruita", cats: ["verdura","llegum","carn"] }
 };
 
-// Receptes — SENSE mantega. time = minuts preparació.
+// Receptes. time = minuts preparació. retired:true = no es proposa mai més, però es
+// conserva perquè els dies passats que la van fer servir es continuïn veient bé.
+// Seguretat (guia 0-3 anys de l'ASPCAT): ou ben quallat, sense espines ni ossos,
+// pastanaga crua ratllada, espinacs i bledes màx. 45 g/dia, sense sal afegida.
 // cats: categories nutricionals per al filtre d'alternatives.
 const RECIPES = {
   // ── PEIX ─────────────────────────────────────────────────────────────
   "salmo-arros": {
     name:"Salmó al forn amb arròs",cats:["peix","arros"],time:20,
     ingredients:[{n:"Llom de salmó",q:"80g"},{n:"Arròs rodó",q:"50g"},{n:"Oli d'oliva",q:"1 cs"},{n:"Llimona",q:"unes gotes"}],
-    steps:["Bullir l'arròs 16-18 min en aigua salada.","Forn 180°. Salmó en safata amb oli, 12 min.","Comprovar que NO queda cap espina.","Esmicolat sobre l'arròs amb gotes de llimona."]
+    steps:["Bullir l'arròs 16-18 min.","Forn 180°. Salmó en safata amb oli, 12 min.","Comprovar que NO queda cap espina.","Esmicolat sobre l'arròs amb gotes de llimona."]
   },
   "lluc-patata": {
     name:"Lluç al vapor amb patata",cats:["peix","patata"],time:20,
@@ -1267,12 +1270,12 @@ const RECIPES = {
     steps:["Forn 180°. Verdures a làmines fines amb oli, 15 min.","Posar el peix sobre les verdures, 8 min més.","Comprovar espines. Servir tot junt."]
   },
   "mongetes-tonyina": {
-    name:"Mongetes blanques amb tonyina",cats:["llegum","peix"],time:10,
+    name:"Mongetes blanques amb tonyina",retired:true,cats:["llegum","peix"],time:10,
     ingredients:[{n:"Mongetes blanques cuites",q:"100g"},{n:"Tonyina al natural",q:"½ llauna"},{n:"Tomàquet madur",q:"1"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Esbandir les mongetes.","Pelar el tomàquet i tallar a daus petits.","Barrejar tot amb oli. Sal suau. Servir tebi."]
+    steps:["Esbandir les mongetes.","Pelar el tomàquet i tallar a daus petits.","Barrejar tot amb oli. Servir tebi."]
   },
   "pasta-tonyina": {
-    name:"Pasta amb tomàquet i tonyina",cats:["pasta","peix"],time:15,
+    name:"Pasta amb tomàquet i tonyina",retired:true,cats:["pasta","peix"],time:15,
     ingredients:[{n:"Pasta petita",q:"50g"},{n:"Tomàquet triturat",q:"3 cs"},{n:"Tonyina al natural",q:"½ llauna"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Bullir la pasta segons paquet.","Escalfar tomàquet amb oli 5 min a foc baix.","Afegir tonyina escorreguda, barrejar.","Combinar amb la pasta."]
   },
@@ -1283,7 +1286,7 @@ const RECIPES = {
   },
   "salmo-espinacs": {
     name:"Salmó amb espinacs saltats",cats:["peix","verdura"],time:15,
-    ingredients:[{n:"Llom de salmó",q:"80g"},{n:"Espinacs",q:"un grapat"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"}],
+    ingredients:[{n:"Llom de salmó",q:"80g"},{n:"Espinacs",q:"45g"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Saltejar all amb espinacs 4 min. Reservar.","Planxa amb oli, salmó 3 min per banda.","Comprovar espines. Servir sobre espinacs."]
   },
   "verat-patata": {
@@ -1326,7 +1329,7 @@ const RECIPES = {
   "pollastre-llimona": {
     name:"Pollastre a la llimona",cats:["carn"],time:30,
     ingredients:[{n:"Cuixes de pollastre",q:"2 petites"},{n:"Llimona",q:"1"},{n:"All",q:"2 grans"},{n:"Oli d'oliva",q:"2 cs"},{n:"Farigola",q:"al gust"}],
-    steps:["Forn 180°. Pollastre en safata amb all, llimona i oli.","30 min, regant de tant en tant.","Desossar bé abans de servir."]
+    steps:["Forn 180°. Pollastre en safata amb all, llimona i oli.","30 min, regant de tant en tant.","Treure TOTS els ossos i tallar a trossets abans de servir."]
   },
   "vedella-pastanaga": {
     name:"Guisat de vedella amb pastanaga",cats:["carn","verdura"],time:40,
@@ -1351,7 +1354,7 @@ const RECIPES = {
   "hamburguesa-casolana": {
     name:"Hamburguesa casolana al forn",cats:["carn"],time:20,
     ingredients:[{n:"Carn picada",q:"80g"},{n:"Ceba",q:"1 cs picada"},{n:"Pa ratllat",q:"1 cs"},{n:"Oli d'oliva",q:"un raig"}],
-    steps:["Barrejar carn, ceba i pa ratllat. Salar suau.","Formar una hamburguesa no massa grossa.","Forn 180° 15 min o planxa 4 min per banda."]
+    steps:["Barrejar carn, ceba i pa ratllat.","Formar una hamburguesa no massa grossa.","Forn 180° 15 min o planxa 4 min per banda."]
   },
   "pollastre-curri": {
     name:"Pollastre al curri suau",cats:["carn","verdura"],time:25,
@@ -1359,7 +1362,7 @@ const RECIPES = {
     steps:["Sofregir pollastre a daus 5 min.","Afegir pastanaga, llet de coco i curri.","Coure 15 min. Curri molt suau, apte per als més petits."]
   },
   "botifarra-mongetes": {
-    name:"Botifarra a la planxa amb mongetes",cats:["carn","llegum"],time:15,
+    name:"Botifarra a la planxa amb mongetes",retired:true,cats:["carn","llegum"],time:15,
     ingredients:[{n:"Botifarra fresca",q:"½ petita"},{n:"Mongetes blanques cuites",q:"80g"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"},{n:"Julivert",q:"un toc"}],
     steps:["Cuinar la botifarra a la planxa 4 min per banda.","Saltejar mongetes amb all i oli 3 min.","Servir junts amb julivert picat."]
   },
@@ -1373,27 +1376,27 @@ const RECIPES = {
   "truita-carbasso": {
     name:"Truita de carbassó amb amanida",cats:["ou","verdura"],time:10,
     ingredients:[{n:"Carbassó",q:"1 petit"},{n:"Ous",q:"2"},{n:"Oli d'oliva",q:"1 cs"},{n:"Enciam",q:"un grapat"},{n:"Tomàquet cherry",q:"4-5"}],
-    steps:["Carbassó a daus, sofregir 5 min.","Batre ous, afegir carbassó i sal.","Truita a foc baix pels dos costats.","Servir amb enciam i tomàquet."]
+    steps:["Carbassó a daus, sofregir 5 min.","Batre ous i afegir carbassó.","Truita a foc baix pels dos costats. Ha de quedar ben quallada per dins.","Servir amb enciam picat i els tomàquets tallats en quarts al llarg."]
   },
   "ou-bledes": {
-    name:"Ou poché amb bledes saltejades",cats:["ou","verdura"],time:12,
-    ingredients:[{n:"Ou",q:"1"},{n:"Bledes",q:"un grapat"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Saltejar all picat amb bledes 6-7 min.","Ou poché en aigua amb vinagre, 3 min.","Servir l'ou sobre les bledes."]
+    name:"Ou dur amb bledes saltejades",cats:["ou","verdura"],time:15,
+    ingredients:[{n:"Ou",q:"1"},{n:"Bledes",q:"45g"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"}],
+    steps:["Saltejar all picat amb bledes 6-7 min.","Bullir l'ou 10 min i pelar-lo.","Servir l'ou a trossets sobre les bledes."]
   },
   "arros-truita": {
     name:"Arròs blanc amb truita francesa",cats:["arros","ou"],time:20,
     ingredients:[{n:"Arròs",q:"50g"},{n:"Ou",q:"1"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Bullir arròs 16 min en aigua salada.","Truita fina a la paella.","Servir junts amb un raig d'oli."]
+    steps:["Bullir arròs 16 min.","Truita fina a la paella. Ha de quedar ben quallada per dins.","Servir junts amb un raig d'oli."]
   },
   "truita-patata": {
     name:"Truita de patata mini",cats:["ou","patata"],time:25,
     ingredients:[{n:"Patata",q:"1 mitjana"},{n:"Ous",q:"2"},{n:"Oli d'oliva",q:"2 cs"},{n:"Ceba tendra",q:"opcional"}],
-    steps:["Patata a làmines fines, sofregir a foc baix 15 min fins tova.","Batre ous, barrejar amb patata.","Quallar 3 min per banda. Tallar a triangles."]
+    steps:["Patata a làmines fines, sofregir a foc baix 15 min fins tova.","Batre ous, barrejar amb patata.","Quallar 3 min per banda. Tallar a triangles. Ha de quedar ben quallada per dins."]
   },
   "ou-espinacs-formatge": {
     name:"Ous remesclats amb espinacs i formatge",cats:["ou","verdura"],time:10,
-    ingredients:[{n:"Ous",q:"2"},{n:"Espinacs",q:"un grapat"},{n:"Formatge fresc",q:"1 cs"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Espinacs saltejats 3 min.","Afegir ous batuts, remenar suaument.","Fora del foc, afegir formatge. Servir cremós."]
+    ingredients:[{n:"Ous",q:"2"},{n:"Espinacs",q:"45g"},{n:"Formatge fresc",q:"1 cs"},{n:"Oli d'oliva",q:"1 cs"}],
+    steps:["Espinacs saltejats 3 min.","Afegir ous batuts i remenar a foc suau fins que quallin del tot, sense parts líquides.","Afegir el formatge i servir."]
   },
   "flam-salat-verdures": {
     name:"Flam salat de verdures",cats:["ou","verdura"],time:30,
@@ -1403,23 +1406,23 @@ const RECIPES = {
   "remenat-xampinyons": {
     name:"Remenat d'ou amb xampinyons",cats:["ou","verdura"],time:10,
     ingredients:[{n:"Ous",q:"2"},{n:"Xampinyons",q:"4-5"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"},{n:"Julivert",q:"al gust"}],
-    steps:["Saltejar xampinyons laminats amb all 5 min.","Afegir ous batuts, remenar suaument fora del foc.","Servir amb julivert picat."]
+    steps:["Saltejar xampinyons laminats amb all 5 min.","Afegir ous batuts i remenar a foc suau fins que quallin del tot, sense parts líquides.","Servir amb julivert picat."]
   },
   "ou-forn-tomquet": {
-    name:"Ou al forn amb tomàquet",cats:["ou","verdura"],time:15,
+    name:"Ou al forn amb tomàquet",cats:["ou","verdura"],time:22,
     ingredients:[{n:"Ou",q:"1"},{n:"Tomàquet",q:"1"},{n:"Oli d'oliva",q:"1 cs"},{n:"Orenga",q:"al gust"}],
-    steps:["Tomàquet a meitats en safata de forn, oli i orenga.","Forn 180° 8 min. Trencar ou al damunt.","Forn 5-6 min més fins que la clara estigui feta."]
+    steps:["Tomàquet a meitats en safata de forn, oli i orenga.","Forn 180° 8 min. Trencar ou al damunt.","Forn 10-12 min més, fins que la clara i el rovell estiguin ben cuits."]
   },
 
   // ── LLEGUMS ──────────────────────────────────────────────────────────
   "hummus-cruditats": {
-    name:"Hummus casolà amb cruditès",cats:["llegum","verdura"],time:10,
-    ingredients:[{n:"Cigrons cuits",q:"100g"},{n:"Tahini",q:"1 cs"},{n:"Oli d'oliva",q:"2 cs"},{n:"Llimona",q:"unes gotes"},{n:"Pastanaga i cogombre",q:"a bastonets"},{n:"Pa torrat",q:"2 llesques"}],
-    steps:["Triturar cigrons, tahini, oli i llimona fins cremós.","Tallar pastanaga i cogombre a bastonets.","Servir amb pa torrat per untar."]
+    name:"Hummus casolà amb pastanaga i cogombre",cats:["llegum","verdura"],time:10,
+    ingredients:[{n:"Cigrons cuits",q:"100g"},{n:"Tahini",q:"1 cs"},{n:"Oli d'oliva",q:"2 cs"},{n:"Llimona",q:"unes gotes"},{n:"Pastanaga i cogombre",q:"ratllats o a làmines fines"},{n:"Pa torrat",q:"2 llesques"}],
+    steps:["Triturar cigrons, tahini, oli i llimona fins cremós.","Ratllar la pastanaga crua i tallar el cogombre a làmines molt fines. Mai bastonets: risc d'ennuegament.","Servir amb pa torrat per untar."]
   },
   "cigrons-espinacs": {
     name:"Cigrons saltats amb espinacs",cats:["llegum","verdura"],time:15,
-    ingredients:[{n:"Cigrons cuits",q:"100g"},{n:"Espinacs",q:"un grapat"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"},{n:"Pebre vermell dolç",q:"un toc"}],
+    ingredients:[{n:"Cigrons cuits",q:"100g"},{n:"Espinacs",q:"45g"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"},{n:"Pebre vermell dolç",q:"un toc"}],
     steps:["Saltejar all picat amb oli.","Afegir espinacs, remoure 3 min.","Incorporar cigrons i pebre vermell, 5 min més."]
   },
   "lentilles-arros": {
@@ -1438,7 +1441,7 @@ const RECIPES = {
     steps:["Bullir llenties i patata 18 min.","Triturar amb oli fins obtenir puré suau.","Afegir comí. Molt nutritiu i fàcil de menjar."]
   },
   "faves-pernil": {
-    name:"Faves saltades amb pernil",cats:["llegum","carn"],time:15,
+    name:"Faves saltades amb pernil",retired:true,cats:["llegum","carn"],time:15,
     ingredients:[{n:"Faves congelades",q:"100g"},{n:"Pernil serrà",q:"2 llesques"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Bullir faves 5 min.","Saltejar all i pernil tallat a trossets 3 min.","Afegir faves escorregudes, 3 min més."]
   },
@@ -1449,7 +1452,7 @@ const RECIPES = {
   },
   "pèsols-arros": {
     name:"Arròs amb pèsols",cats:["llegum","arros"],time:20,
-    ingredients:[{n:"Arròs rodó",q:"50g"},{n:"Pèsols",q:"3 cs"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"},{n:"Caldo",q:"150ml"}],
+    ingredients:[{n:"Arròs rodó",q:"50g"},{n:"Pèsols",q:"3 cs"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"},{n:"Caldo sense sal",q:"150ml"}],
     steps:["Sofregir all picat amb oli.","Afegir arròs, remoure. Afegir caldo, 15 min.","Incorporar pèsols els últims 5 min."]
   },
 
@@ -1457,16 +1460,16 @@ const RECIPES = {
   "espaguetis-verdura": {
     name:"Espaguetis amb verdures",cats:["pasta","verdura"],time:15,
     ingredients:[{n:"Espaguetis fins",q:"50g"},{n:"Carbassó",q:"½"},{n:"Tomàquet cherry",q:"4-5"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Bullir pasta.","Saltejar all, carbassó i tomàquet 6 min.","Barrejar amb pasta i oli cru."]
+    steps:["Bullir pasta.","Tallar els tomàquets en quarts al llarg. Saltejar amb all i carbassó 6 min.","Barrejar amb pasta i oli cru."]
   },
   "arros-verdures-caldo": {
     name:"Arròs amb verdures en caldo",cats:["arros","verdura"],time:20,
-    ingredients:[{n:"Arròs rodó",q:"50g"},{n:"Pastanaga",q:"1"},{n:"Carbassó",q:"½"},{n:"Caldo de verdures",q:"200ml"}],
+    ingredients:[{n:"Arròs rodó",q:"50g"},{n:"Pastanaga",q:"1"},{n:"Carbassó",q:"½"},{n:"Caldo de verdures sense sal",q:"200ml"}],
     steps:["Portar caldo a ebullició.","Afegir verdures a daus i arròs.","Coure 16-18 min fins que el caldo s'absorbeixi."]
   },
   "fideus-caldo-pollastre": {
     name:"Fideus en caldo de pollastre",cats:["pasta","carn"],time:20,
-    ingredients:[{n:"Fideus fins",q:"40g"},{n:"Caldo de pollastre",q:"300ml"},{n:"Pastanaga",q:"1"},{n:"Trossets de pollastre cuit",q:"40g"}],
+    ingredients:[{n:"Fideus fins",q:"40g"},{n:"Caldo de pollastre sense sal",q:"300ml"},{n:"Pastanaga",q:"1"},{n:"Trossets de pollastre cuit",q:"40g"}],
     steps:["Portar caldo a ebullició amb pastanaga.","Afegir fideus, 8 min.","Incorporar pollastre cuit esmicolat."]
   },
   "pasta-formatge": {
@@ -1476,14 +1479,14 @@ const RECIPES = {
   },
   "risotto-carbassa": {
     name:"Risotto de carbassa",cats:["arros","verdura"],time:25,
-    ingredients:[{n:"Arròs rodó",q:"50g"},{n:"Carbassa",q:"100g"},{n:"Caldo calent",q:"250ml"},{n:"Ceba",q:"¼"},{n:"Oli d'oliva",q:"1 cs"}],
+    ingredients:[{n:"Arròs rodó",q:"50g"},{n:"Carbassa",q:"100g"},{n:"Caldo calent sense sal",q:"250ml"},{n:"Ceba",q:"¼"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Sofregir ceba i carbassa a daus petits 5 min.","Afegir arròs, remoure. Afegir caldo mica a mica.","Coure 18 min remenant. Textura cremosa."]
   },
 
   // ── VERDURA PROTAGONISTA ─────────────────────────────────────────────
   "crema-carbassa-sola": {
     name:"Crema de carbassa",cats:["verdura"],time:20,
-    ingredients:[{n:"Carbassa",q:"250g"},{n:"Patata",q:"1"},{n:"Ceba",q:"½"},{n:"Oli d'oliva",q:"1 cs"},{n:"Caldo",q:"300ml"}],
+    ingredients:[{n:"Carbassa",q:"250g"},{n:"Patata",q:"1"},{n:"Ceba",q:"½"},{n:"Oli d'oliva",q:"1 cs"},{n:"Caldo sense sal",q:"300ml"}],
     steps:["Sofregir ceba, afegir carbassa i patata a daus.","Cobrir amb caldo, bullir 15 min.","Triturar fins obtenir crema suau. Oli cru al servir."]
   },
   "brocoli-formatge": {
@@ -1492,9 +1495,9 @@ const RECIPES = {
     steps:["Bullir bròquil 5 min (ha de quedar fermet).","Passar a safata de forn amb oli i all.","Cobrir amb formatge, gratinar 8 min."]
   },
   "espinacs-crema": {
-    name:"Crema d'espinacs",cats:["verdura"],time:15,
-    ingredients:[{n:"Espinacs",q:"200g"},{n:"Patata",q:"1"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"},{n:"Llet",q:"50ml"}],
-    steps:["Sofregir all, afegir espinacs i patata a daus.","Cobrir amb aigua, bullir 12 min.","Triturar amb un raig de llet fins cremós."]
+    name:"Crema de carbassó amb espinacs",cats:["verdura"],time:15,
+    ingredients:[{n:"Carbassó",q:"1"},{n:"Espinacs",q:"40g"},{n:"Patata",q:"1"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"},{n:"Llet",q:"50ml"}],
+    steps:["Sofregir all, afegir carbassó, espinacs i patata a daus.","Cobrir amb aigua, bullir 12 min.","Triturar amb un raig de llet fins cremós. Menjar-la el mateix dia."]
   },
   "pure-patata-verdura": {
     name:"Puré de patata amb verdures",cats:["patata","verdura"],time:20,
@@ -1502,9 +1505,9 @@ const RECIPES = {
     steps:["Bullir patata i pastanaga pelades 15 min.","Escórrer i aixafar amb llet i oli.","Textura suau i colorida. Molt agradable."]
   },
   "carbasso-forn-ou": {
-    name:"Carbassó al forn farcit d'ou",cats:["verdura","ou"],time:25,
+    name:"Carbassó al forn farcit d'ou",cats:["verdura","ou"],time:30,
     ingredients:[{n:"Carbassó",q:"1 mitjà"},{n:"Ou",q:"1"},{n:"Formatge ratllat",q:"1 cs"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Tallar carbassó per la meitat, buidar una mica.","Forn 180° 12 min.","Trencar ou dins del carbassó, formatge al damunt.","Forn 8 min més fins que la clara estigui feta."]
+    steps:["Tallar carbassó per la meitat, buidar una mica.","Forn 180° 12 min.","Trencar ou dins del carbassó, formatge al damunt.","Forn 12 min més, fins que la clara i el rovell estiguin ben cuits."]
   },
 
   /* ===== LLEGUM (8 noves) ===== */
@@ -1514,9 +1517,9 @@ const RECIPES = {
     steps:["Sofregir ceba, pastanaga i carbassó a daus petits 5 min.","Afegir tomàquet i les llenties.","Cobrir d'aigua i coure a foc lent 25 min fins que siguin tendres.","Triturar lleugerament si es vol textura més fina."]
   },
   "faves-ou-poche": {
-    name:"Faves tendres amb ou poché",cats:["llegum","ou"],time:20,
+    name:"Faves tendres amb ou dur",cats:["llegum","ou"],time:20,
     ingredients:[{n:"Faves tendres",q:"100g"},{n:"Ou",q:"1"},{n:"Ceba tendra",q:"1/4"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Bullir les faves 8-10 min fins tendres.","Saltar-les amb una mica de ceba i oli.","Escalfar l'ou poché 3 min en aigua amb un raig de vinagre.","Servir l'ou sobre les faves."]
+    steps:["Bullir les faves 8-10 min fins tendres.","Saltar-les amb una mica de ceba i oli.","Bullir l'ou 10 min i pelar-lo.","Pelar les faves i servir-les amb l'ou a trossets."]
   },
   "mongetes-forn-tomaquet": {
     name:"Mongetes blanques al forn amb tomàquet",cats:["llegum","verdura"],time:25,
@@ -1524,8 +1527,8 @@ const RECIPES = {
     steps:["Barrejar mongetes amb tomàquet, all picat i oli.","Posar en una safata.","Forn 180° 15 min fins que el tomàquet estigui fet.","Deixar temperar abans de servir."]
   },
   "cigrons-espinacs-ou": {
-    name:"Cigrons amb espinacs i ou",cats:["llegum","verdura"],time:20,
-    ingredients:[{n:"Cigrons cuits",q:"120g"},{n:"Espinacs",q:"un grapat"},{n:"Ou dur",q:"1"},{n:"Oli d'oliva",q:"1 cs"}],
+    name:"Cigrons amb espinacs i ou",cats:["llegum","verdura","ou"],time:20,
+    ingredients:[{n:"Cigrons cuits",q:"120g"},{n:"Espinacs",q:"45g"},{n:"Ou dur",q:"1"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Saltar els espinacs amb oli fins que minvin.","Afegir els cigrons i saltar 3 min.","Servir amb l'ou dur ratllat o a trossos per sobre."]
   },
   "crema-llenties-carbassa": {
@@ -1604,7 +1607,7 @@ const RECIPES = {
   },
   "espinacs-saltats-patata": {
     name:"Espinacs saltats amb patata",cats:["verdura","patata"],time:20,
-    ingredients:[{n:"Espinacs",q:"2 grapats"},{n:"Patata",q:"1 petita"},{n:"All",q:"1/2 gra"},{n:"Oli d'oliva",q:"1 cs"}],
+    ingredients:[{n:"Espinacs",q:"45g"},{n:"Patata",q:"1 petita"},{n:"All",q:"1/2 gra"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Bullir la patata a daus 12 min.","Saltar els espinacs amb all i oli fins que minvin.","Barrejar amb la patata i servir."]
   },
   "pebronada-verdures": {
@@ -1625,7 +1628,7 @@ const RECIPES = {
 
   /* ===== PASTA (5 noves) ===== */
   "macarrons-tonyina": {
-    name:"Macarrons amb tomàquet i tonyina",cats:["pasta","peix"],time:20,
+    name:"Macarrons amb tomàquet i tonyina",retired:true,cats:["pasta","peix"],time:20,
     ingredients:[{n:"Macarrons",q:"50g"},{n:"Tomàquet triturat",q:"3 cs"},{n:"Tonyina al natural",q:"1 llauna petita"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Bullir els macarrons segons paquet.","Escalfar el tomàquet amb oli 5 min i afegir la tonyina escorreguda.","Barrejar amb la pasta."]
   },
@@ -1635,13 +1638,13 @@ const RECIPES = {
     steps:["Bullir la pasta.","Saltar carbassó i pastanaga ratllats 6 min.","Barrejar amb la pasta i un raig d'oli."]
   },
   "pasta-pesols-pernil": {
-    name:"Pasta amb pèsols i pernil",cats:["pasta","carn"],time:20,
+    name:"Pasta amb pèsols i pernil",retired:true,cats:["pasta","carn"],time:20,
     ingredients:[{n:"Pasta curta",q:"50g"},{n:"Pèsols",q:"3 cs"},{n:"Pernil dolç",q:"1 tall"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Bullir la pasta amb els pèsols els últims 5 min.","Saltar el pernil a daus 2 min.","Barrejar tot amb un raig d'oli."]
   },
   "fideua-verdures": {
     name:"Fideuà suau de verdures",cats:["pasta","verdura"],time:25,
-    ingredients:[{n:"Fideus gruixuts",q:"50g"},{n:"Pastanaga",q:"1"},{n:"Carbassó",q:"1/2"},{n:"Caldo de verdures",q:"150ml"},{n:"Oli d'oliva",q:"1 cs"}],
+    ingredients:[{n:"Fideus gruixuts",q:"50g"},{n:"Pastanaga",q:"1"},{n:"Carbassó",q:"1/2"},{n:"Caldo de verdures sense sal",q:"150ml"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Saltar les verdures a daus petits 5 min.","Afegir els fideus i nacrar-los 1 min.","Afegir el caldo calent i coure 8 min fins que l'absorbeixin."]
   },
   "espirals-carbasso": {
@@ -1653,22 +1656,22 @@ const RECIPES = {
   /* ===== ARRÒS (4 noves) ===== */
   "arros-caldos-verdures": {
     name:"Arròs caldós amb verdures",cats:["arros","verdura"],time:25,
-    ingredients:[{n:"Arròs",q:"45g"},{n:"Pastanaga",q:"1"},{n:"Pèsols",q:"2 cs"},{n:"Caldo de verdures",q:"250ml"},{n:"Oli d'oliva",q:"1 cs"}],
+    ingredients:[{n:"Arròs",q:"45g"},{n:"Pastanaga",q:"1"},{n:"Pèsols",q:"2 cs"},{n:"Caldo de verdures sense sal",q:"250ml"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Saltar les verdures 4 min.","Afegir l'arròs i el caldo calent.","Coure 16-18 min remenant fins que quedi caldós."]
   },
   "arros-ou-pesols": {
     name:"Arròs amb ou i pèsols",cats:["arros","ou"],time:20,
     ingredients:[{n:"Arròs",q:"45g"},{n:"Ou",q:"1"},{n:"Pèsols",q:"3 cs"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Bullir l'arròs amb els pèsols.","Fer un ou remenat suau a part.","Barrejar l'ou amb l'arròs escorregut i un raig d'oli."]
+    steps:["Bullir l'arròs amb els pèsols.","Fer un ou remenat a part, ben quallat.","Barrejar l'ou amb l'arròs escorregut i un raig d'oli."]
   },
   "arros-tonyina-tomaquet": {
-    name:"Arròs amb tomàquet i tonyina",cats:["arros","peix"],time:20,
+    name:"Arròs amb tomàquet i tonyina",retired:true,cats:["arros","peix"],time:20,
     ingredients:[{n:"Arròs",q:"45g"},{n:"Tomàquet triturat",q:"3 cs"},{n:"Tonyina al natural",q:"1 llauna petita"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Bullir l'arròs.","Escalfar el tomàquet amb oli i afegir la tonyina.","Barrejar amb l'arròs."]
   },
   "risotto-bolets": {
     name:"Risotto suau de bolets",cats:["arros","verdura"],time:30,
-    ingredients:[{n:"Arròs",q:"45g"},{n:"Xampinyons",q:"4"},{n:"Ceba",q:"1/4"},{n:"Caldo de verdures",q:"250ml"},{n:"Formatge ratllat",q:"1 cs"},{n:"Oli d'oliva",q:"1 cs"}],
+    ingredients:[{n:"Arròs",q:"45g"},{n:"Xampinyons",q:"4"},{n:"Ceba",q:"1/4"},{n:"Caldo de verdures sense sal",q:"250ml"},{n:"Formatge ratllat",q:"1 cs"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Sofregir ceba i xampinyons laminats 5 min.","Afegir l'arròs i nacrar 1 min.","Anar afegint caldo calent a poc a poc, remenant 18 min.","Acabar amb el formatge."]
   },
 
@@ -1676,7 +1679,7 @@ const RECIPES = {
   "sipia-patata": {
     name:"Sípia a la planxa amb patata",cats:["peix","patata"],time:25,
     ingredients:[{n:"Sípia neta",q:"1 petita"},{n:"Patata",q:"1 mitjana"},{n:"All i julivert",q:"al gust"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Bullir la patata a daus 15 min.","Fer la sípia a la planxa 3-4 min per banda, tallada petita.","Amanir amb all i julivert i oli."]
+    steps:["Bullir la patata a daus 15 min.","Fer la sípia a la planxa 3-4 min per banda, tallada molt petita.","Amanir amb all i julivert i oli."]
   },
   "lluc-arrebossat-forn": {
     name:"Lluç arrebossat al forn",cats:["peix"],time:20,
@@ -1686,10 +1689,10 @@ const RECIPES = {
   "calamars-verdura": {
     name:"Calamars saltats amb verdura",cats:["peix","verdura"],time:20,
     ingredients:[{n:"Calamars nets",q:"100g"},{n:"Carbassó",q:"1/2"},{n:"Pastanaga",q:"1"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Saltar les verdures a tires 5 min.","Afegir els calamars a anelles i saltar 3-4 min (no més, per no endurir).","Servir de seguida."]
+    steps:["Saltar les verdures a tires 5 min.","Afegir els calamars a anelles i saltar 3-4 min (no més, per no endurir).","Tallar els calamars a trossets molt petits i servir de seguida."]
   },
   "truita-tonyina": {
-    name:"Truita de tonyina i tomàquet",cats:["ou","peix"],time:15,
+    name:"Truita de tonyina i tomàquet",retired:true,cats:["ou","peix"],time:15,
     ingredients:[{n:"Ou",q:"2"},{n:"Tonyina al natural",q:"1 llauna petita"},{n:"Tomàquet",q:"1/2"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Batre els ous amb la tonyina escorreguda i el tomàquet a daus.","Quallar a la paella amb poc oli, 2 min per banda."]
   },
@@ -1713,7 +1716,7 @@ const RECIPES = {
   "conill-forn-herbes": {
     name:"Conill al forn amb herbes",cats:["carn"],time:35,
     ingredients:[{n:"Conill a trossos",q:"2 trossos"},{n:"Farigola i romaní",q:"1 pessic"},{n:"All",q:"1 gra"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Amanir el conill amb oli, all i herbes.","Forn 190° 30 min, donant la volta a mitja cocció.","Comprovar que quedi ben fet i tendre."]
+    steps:["Amanir el conill amb oli, all i herbes.","Forn 190° 30 min, donant la volta a mitja cocció.","Comprovar que quedi ben fet i tendre.","Treure TOTS els ossos i esmicolar la carn abans de servir."]
   },
   "llom-porc-poma": {
     name:"Llom de porc amb compota de poma",cats:["carn"],time:25,
@@ -1725,22 +1728,44 @@ const RECIPES = {
   "truita-patata-ceba": {
     name:"Truita de patata i ceba",cats:["ou","patata"],time:25,
     ingredients:[{n:"Ou",q:"2"},{n:"Patata",q:"1 mitjana"},{n:"Ceba",q:"1/4"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Coure la patata i ceba a daus a foc lent amb oli 12 min.","Batre els ous i barrejar amb la patata.","Quallar la truita 2-3 min per banda."]
+    steps:["Coure la patata i ceba a daus a foc lent amb oli 12 min.","Batre els ous i barrejar amb la patata.","Quallar la truita 2-3 min per banda. Ha de quedar ben quallada per dins."]
   },
   "ous-remenats-carbasso": {
     name:"Ous remenats amb carbassó",cats:["ou","verdura"],time:15,
     ingredients:[{n:"Ou",q:"2"},{n:"Carbassó",q:"1/2"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Saltar el carbassó ratllat 4 min.","Afegir els ous batuts i remenar a foc suau fins que quallin cremosos."]
+    steps:["Saltar el carbassó ratllat 4 min.","Afegir els ous batuts i remenar a foc suau fins que quallin del tot, sense parts líquides."]
   },
   "truita-mongeta-tendra": {
     name:"Truita de mongeta tendra",cats:["ou","verdura"],time:20,
     ingredients:[{n:"Ou",q:"2"},{n:"Mongeta tendra",q:"un grapat"},{n:"Oli d'oliva",q:"1 cs"}],
-    steps:["Bullir la mongeta tendra 10 min i tallar petita.","Batre els ous, barrejar la mongeta.","Quallar la truita 2-3 min per banda."]
+    steps:["Bullir la mongeta tendra 10 min i tallar petita.","Batre els ous, barrejar la mongeta.","Quallar la truita 2-3 min per banda. Ha de quedar ben quallada per dins."]
   },
   "ou-dur-tomaquet-arros": {
     name:"Ou dur amb salsa de tomàquet i arròs",cats:["ou","arros"],time:25,
     ingredients:[{n:"Ou",q:"2"},{n:"Arròs",q:"40g"},{n:"Tomàquet triturat",q:"4 cs"},{n:"Oli d'oliva",q:"1 cs"}],
     steps:["Bullir els ous 10 min i pelar-los.","Bullir l'arròs.","Escalfar el tomàquet amb oli 6 min.","Servir l'ou tallat sobre l'arròs amb la salsa."]
+  },
+
+  /* ===== Substitutes de la tonyina de llauna i dels embotits ===== */
+  "mongetes-lluc": {
+    name:"Mongetes blanques amb lluç",cats:["llegum","peix"],time:15,
+    ingredients:[{n:"Mongetes blanques cuites",q:"70g"},{n:"Filet de lluç",q:"35g"},{n:"Tomàquet madur",q:"1"},{n:"Oli d'oliva",q:"1 cs"}],
+    steps:["Esbandir les mongetes i pelar i picar el tomàquet.","Coure el lluç al vapor 5-6 min.","Comprovar que NO queda cap espina i esmicolar-lo.","Barrejar tot amb oli i servir tebi."]
+  },
+  "pasta-salmo": {
+    name:"Pasta integral amb tomàquet i salmó",cats:["pasta","peix"],time:20,
+    ingredients:[{n:"Pasta petita integral",q:"40g"},{n:"Llom de salmó",q:"35g"},{n:"Tomàquet triturat",q:"3 cs"},{n:"Oli d'oliva",q:"1 cs"}],
+    steps:["Bullir la pasta fins que sigui tova.","Coure el salmó a la planxa fins que estigui ben fet.","Comprovar que NO queda cap espina i esmicolar-lo.","Escalfar el tomàquet amb oli 5 min i barrejar-ho tot."]
+  },
+  "arros-sardina": {
+    name:"Arròs amb tomàquet i sardina",cats:["arros","peix"],time:25,
+    ingredients:[{n:"Arròs integral",q:"40g"},{n:"Filets de sardina fresca",q:"35g"},{n:"Tomàquet triturat",q:"3 cs"},{n:"Oli d'oliva",q:"1 cs"}],
+    steps:["Bullir l'arròs fins que sigui tou.","Coure els filets de sardina a la planxa, ben fets.","Treure la pell i TOTES les espines, i esmicolar.","Barrejar amb l'arròs i el tomàquet escalfat amb oli."]
+  },
+  "bolonyesa-llenties": {
+    name:"Macarrons integrals amb bolonyesa de llenties",cats:["pasta","llegum"],time:30,
+    ingredients:[{n:"Macarrons integrals",q:"40g"},{n:"Llenties vermelles",q:"25g"},{n:"Pastanaga",q:"½"},{n:"Ceba",q:"¼"},{n:"Tomàquet triturat",q:"4 cs"},{n:"Oli d'oliva",q:"1 cs"}],
+    steps:["Sofregir ceba i pastanaga ratllada 5 min.","Afegir llenties, tomàquet i un got d'aigua, 18 min.","Bullir els macarrons fins que siguin tous.","Barrejar-ho tot."]
   }
 };
 
@@ -1848,25 +1873,25 @@ function isFreeDay(dateKey){
    ====================================================================== */
 const ALL_MONTHS = [1,2,3,4,5,6,7,8,9,10,11,12];
 const DESSERTS = {
-  "platan":         {name:"Plàtan",                cats:["fruita"], months:ALL_MONTHS},
-  "poma":           {name:"Poma",                  cats:["fruita"], months:[1,2,3,4,5,9,10,11,12]},
-  "pera":           {name:"Pera",                  cats:["fruita"], months:[1,2,8,9,10,11,12]},
-  "taronja":        {name:"Taronja",               cats:["fruita"], months:[1,2,3,4,5,11,12]},
-  "mandarina":      {name:"Mandarina",             cats:["fruita"], months:[1,2,3,11,12]},
-  "kiwi":           {name:"Kiwi",                  cats:["fruita"], months:[1,2,3,4,5,11,12]},
-  "maduixa":        {name:"Maduixes",              cats:["fruita"], months:[3,4,5,6]},
-  "nispro":         {name:"Nespres",               cats:["fruita"], months:[4,5,6]},
-  "cirera":         {name:"Cireres",               cats:["fruita"], months:[5,6,7]},
-  "albercoc":       {name:"Albercocs",             cats:["fruita"], months:[5,6,7,8]},
-  "pressec":        {name:"Préssec",               cats:["fruita"], months:[6,7,8,9]},
-  "nectarina":      {name:"Nectarina",             cats:["fruita"], months:[6,7,8,9]},
-  "pruna":          {name:"Prunes",                cats:["fruita"], months:[6,7,8,9]},
-  "sindria":        {name:"Síndria",               cats:["fruita"], months:[6,7,8,9]},
-  "melo":           {name:"Meló",                  cats:["fruita"], months:[6,7,8,9]},
-  "raim":           {name:"Raïm",                  cats:["fruita"], months:[8,9,10]},
-  "figa":           {name:"Figues",                cats:["fruita"], months:[8,9]},
-  "caqui":          {name:"Caqui",                 cats:["fruita"], months:[10,11,12]},
-  "magrana":        {name:"Magrana",               cats:["fruita"], months:[10,11,12]},
+  "platan":         {name:"Plàtan",                cats:["fruita"], months:ALL_MONTHS, tip:"A trossets"},
+  "poma":           {name:"Poma",                  cats:["fruita"], months:[1,2,3,4,5,9,10,11,12], tip:"Ratllada, a làmines molt fines o cuita"},
+  "pera":           {name:"Pera",                  cats:["fruita"], months:[1,2,8,9,10,11,12], tip:"Ben madura i a trossets"},
+  "taronja":        {name:"Taronja",               cats:["fruita"], months:[1,2,3,4,5,11,12], tip:"Sense pinyols i a trossets"},
+  "mandarina":      {name:"Mandarina",             cats:["fruita"], months:[1,2,3,11,12], tip:"Sense pinyols i a trossets"},
+  "kiwi":           {name:"Kiwi",                  cats:["fruita"], months:[1,2,3,4,5,11,12], tip:"A trossets"},
+  "maduixa":        {name:"Maduixes",              cats:["fruita"], months:[3,4,5,6], tip:"Tallades en quarts"},
+  "nispro":         {name:"Nespres",               cats:["fruita"], months:[4,5,6], tip:"Sense pell ni pinyols, a trossets"},
+  "cirera":         {name:"Cireres",               cats:["fruita"], months:[5,6,7], tip:"En quarts al llarg i sense pinyol"},
+  "albercoc":       {name:"Albercocs",             cats:["fruita"], months:[5,6,7,8], tip:"Sense pinyol i a trossets"},
+  "pressec":        {name:"Préssec",               cats:["fruita"], months:[6,7,8,9], tip:"Sense pinyol i a trossets"},
+  "nectarina":      {name:"Nectarina",             cats:["fruita"], months:[6,7,8,9], tip:"Sense pinyol i a trossets"},
+  "pruna":          {name:"Prunes",                cats:["fruita"], months:[6,7,8,9], tip:"Sense pinyol i a trossets"},
+  "sindria":        {name:"Síndria",               cats:["fruita"], months:[6,7,8,9], tip:"Sense llavors i a trossets"},
+  "melo":           {name:"Meló",                  cats:["fruita"], months:[6,7,8,9], tip:"Sense llavors i a trossets"},
+  "raim":           {name:"Raïm",                  cats:["fruita"], months:[8,9,10], tip:"En quarts al llarg, sense pell ni pinyols"},
+  "figa":           {name:"Figues",                cats:["fruita"], months:[8,9], tip:"Pelades i a trossets"},
+  "caqui":          {name:"Caqui",                 cats:["fruita"], months:[10,11,12], tip:"Ben madur, a trossets o amb cullera"},
+  "magrana":        {name:"Magrana",               cats:["fruita"], months:[10,11,12], tip:"Grans aixafats, mai sencers"},
   "iogurt":         {name:"Iogurt natural",        cats:["lactic"], months:ALL_MONTHS},
   "mato":           {name:"Mató",                  cats:["lactic"], months:ALL_MONTHS},
   "formatge-fresc": {name:"Formatge fresc",        cats:["lactic"], months:ALL_MONTHS}
