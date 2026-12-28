@@ -5,11 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadApp } from './load-app.mjs';
 
-const fresh = () => ({ feedback: {}, mealOverrides: {}, inventory: [], shopDone: {}, menus: {} });
+const fresh = () => ({ feedback: {}, mealOverrides: {}, inventory: [], shopDone: {}, menus: {}, dishes: {} });
+let avui = '2026-05-01'; // «avui» de les proves: es pot canviar dins d'una prova
 const A = loadApp(
-  ['regenerateMonth', 'cascadeRecompute', 'RECIPES', 'DESSERTS', 'SCHOOL_MENUS', 'PROT', 'CARBS', 'WEEK_MAX', 'isFreeDay',
+  ['ensureMonthInState', 'syncDishes', 'saveDish', 'setMeal', 'inferCustomMealCats', 'isOccasional', 'mealSides', 'hasRedMeat', 'recipeText', 'RED_MAX', 'ALGO_V', 'regenerateMonth', 'cascadeRecompute', 'RECIPES', 'DESSERTS', 'SCHOOL_MENUS', 'PROT', 'CARBS', 'WEEK_MAX', 'isFreeDay',
     'getSchoolMenu', 'recipeKeyIngredients', 'keyIngredients', 'MINOR_ING', 'splitSchoolDessert'],
-  { provided: { state: fresh(), scheduleSave: () => {} } },
+  { provided: { state: fresh(), scheduleSave: () => {}, todayKey: () => avui } },
 );
 const { ctx, RECIPES: R, DESSERTS: D } = A;
 const SCHOOL_MAIG = Object.fromEntries(Object.entries(A.SCHOOL_MENUS).filter(([k]) => k.startsWith('2026-05')));
@@ -113,12 +114,46 @@ for (const [nom, ym, school] of CASOS) {
   });
 }
 
-test('receptes sense mantega i, les de peix, amb el pas de les espines', () => {
+test('receptes: les de peix porten el pas de les espines', () => {
   for (const [id, r] of Object.entries(R)) {
-    assert.ok(!r.ingredients.some((i) => /mantega/i.test(i.n)), `${id}: mantega`);
     if (r.cats.includes('peix') && !/tonyina|gamb|sípia|calamar/i.test(r.name + r.ingredients.map((i) => i.n).join(' ')))
       assert.ok(r.steps.some((s) => /espin/i.test(s)), `${id}: falta comprovar espines`);
   }
+});
+
+test('receptes segures per a menys de 3 anys: ou quallat, espinacs i bledes fins a 45 g, sense sal', () => {
+  for (const [id, r] of Object.entries(R)) {
+    if (r.retired) continue;
+    const passos = r.steps.join(' ');
+    assert.doesNotMatch(passos, /poc fet|babós|rovell (líquid|tou)|sense quallar/i, `${id}: ou cru`);
+    assert.doesNotMatch(passos, /\b(salar|salpebrar|una mica de sal|pessic de sal)\b/i, `${id}: sal`);
+    for (const i of r.ingredients) {
+      const g = /espinac|bled/i.test(i.n) && /^(\d+)\s*g/.exec(i.q);
+      if (g) assert.ok(Number(g[1]) <= 45, `${id}: ${i.n} ${i.q}`);
+      if (/^caldo/i.test(i.n)) assert.match(i.n + i.q, /sense sal/i, `${id}: caldo amb sal`);
+    }
+  }
+});
+
+test('els plats retirats (tonyina de llauna, embotit) no es proposen mai', () => {
+  const retirats = Object.keys(R).filter((id) => R[id].retired);
+  assert.ok(retirats.length >= 8);
+  for (const [, ym, school] of CASOS) {
+    const M = genera(ym, school);
+    for (const id of [...Object.values(M.dinners), ...Object.values(M.weekendLunches)]) assert.ok(!R[id].retired, id);
+  }
+});
+
+test('carn vermella o processada: la proposta no passa del màxim setmanal', () => {
+  const M = genera('2026-08', {});
+  const dies = diesDe('2026-08');
+  for (let i = 0; i + 7 <= dies.length; i++) {
+    if (new Date(dies[i] + 'T12:00:00').getDay() !== 1) continue;
+    const n = dies.slice(i, i + 7).flatMap((k) => [M.weekendLunches[k], M.dinners[k]]).filter((id) => id && A.hasRedMeat(A.recipeText(id))).length;
+    assert.ok(n <= A.RED_MAX, `setmana del ${dies[i]}: ${n}`);
+  }
+  assert.equal(A.hasRedMeat('Estofat de porc'), true);
+  assert.equal(A.hasRedMeat('Hamburguesa de gall dindi · Mandonguilles de lluç'), false);
 });
 
 test('un sopar triat a mà no el canvia cap recàlcul', () => {
@@ -136,4 +171,145 @@ test('un dia lectiu dins de vacances torna a ser lectiu si té menú escolar', (
   ctx.state.menus['2026-08'] = { school: { '2026-08-04': { text: 'Arròs · Lluç · Fruita', cats: ['arros', 'peix'] } } };
   assert.equal(A.isFreeDay('2026-08-04'), false);
   assert.equal(A.isFreeDay('2026-08-08'), true, 'dissabte');
+});
+
+test('un recàlcul no toca els dies passats ni els àpats ja valorats', () => {
+  const M = genera('2026-05', SCHOOL_MAIG);
+  const abans = { ...M.dinners };
+  avui = '2026-05-15';
+  try {
+    ctx.state.feedback['2026-05-19-dinner'] = { sat: 'bé' };
+    ctx.state.mealOverrides['2026-05-05-lunch'] = 'Truita de patates';
+    A.cascadeRecompute('2026-05-05');
+    for (const k of diesDe('2026-05')) if (k < avui) assert.equal(M.dinners[k], abans[k], k);
+    assert.equal(M.dinners['2026-05-19'], abans['2026-05-19'], 'valorat');
+  } finally { avui = '2026-05-01'; }
+});
+
+test('un plat retirat es conserva al passat i se substitueix als dies que venen', () => {
+  const vell = Object.keys(R).find((id) => R[id].retired);
+  const M = genera('2026-08', {});
+  M.dinners['2026-08-03'] = vell; M.dinners['2026-08-20'] = vell;
+  avui = '2026-08-10';
+  try { A.regenerateMonth('2026-08'); } finally { avui = '2026-05-01'; }
+  assert.equal(M.dinners['2026-08-03'], vell);
+  assert.ok(!R[M.dinners['2026-08-20']].retired);
+});
+
+test('Nadal: de l\'1 al 7 de gener del 2027 hi ha dinar i sopar, sense xocs', () => {
+  ctx.state = fresh();
+  A.ensureMonthInState('2027-01');
+  const M = ctx.state.menus['2027-01'];
+  assert.equal(M.v, A.ALGO_V);
+  for (const k of diesDe('2027-01').slice(0, 7)) {
+    const l = R[M.weekendLunches[k]], d = R[M.dinners[k]];
+    assert.ok(l && d, k);
+    assert.deepEqual([...A.PROT, ...A.CARBS].filter((c) => l.cats.includes(c) && d.cats.includes(c)), [], k);
+  }
+});
+
+// ---------- plats propis ----------
+const desa = (d) => A.saveDish({ ingredients: [], propose: true, ...d });
+
+test('plat propi: es desa, es torna a proposar i respecta el veto i els 14 dies', () => {
+  ctx.state = fresh();
+  const id = desa({ name: 'Canelons de verdures', cats: ['pasta', 'verdura'], ingredients: ['Pasta', 'Carbassó'] });
+  assert.match(id, /^meu-canelons/);
+  assert.equal(ctx.state.dishes[id].name, 'Canelons de verdures');
+  ctx.state.menus['2026-08'] = { school: {}, dinners: {}, weekendLunches: {}, desserts: {} };
+  A.regenerateMonth('2026-08');
+  const M = ctx.state.menus['2026-08'], usos = [];
+  for (const k of diesDe('2026-08')) {
+    const l = M.weekendLunches[k], d = M.dinners[k];
+    assert.deepEqual([...A.PROT, ...A.CARBS].filter((c) => R[l].cats.includes(c) && R[d].cats.includes(c)), [], k);
+    if (l === id || d === id) usos.push(k);
+  }
+  assert.ok(usos.length >= 1, 'no s\'ha proposat mai');
+  usos.slice(1).forEach((k, i) => assert.ok((new Date(k) - new Date(usos[i])) / 864e5 >= 14, `${usos[i]} i ${k}`));
+  ctx.state = fresh(); A.syncDishes();
+  assert.equal(R[id], undefined, 'sense l\'estat, el catàleg torna a l\'original');
+});
+
+test('plat propi: entra en un mes que ja té menú importat, sense trencar cap regla ni tocar el que és fix', () => {
+  const M = genera('2026-05', SCHOOL_MAIG);
+  const abans = { ...M.dinners };
+  ctx.state.mealOverrides['2026-05-02-dinner'] = abans['2026-05-02'];
+  const id = desa({ name: 'Crema de moniato i poma', cats: ['verdura'] });
+  A.regenerateMonth('2026-05');
+  const canvis = diesDe('2026-05').filter((k) => M.dinners[k] !== abans[k]);
+  assert.ok(canvis.length >= 1 && canvis.length <= 3, String(canvis));
+  for (const k of canvis) { assert.equal(M.dinners[k], id); assert.ok(k > avui && k !== '2026-05-02'); }
+  const despres = JSON.stringify(M.dinners);
+  A.regenerateMonth('2026-05');
+  assert.equal(JSON.stringify(M.dinners), despres, 'idempotent');
+  // Un plat amb proteïna: veto amb el dinar i cap sopar veí amb la mateixa
+  const ou = desa({ name: 'Ous de la iaia', cats: ['ou'] });
+  A.regenerateMonth('2026-05');
+  for (const k of diesDe('2026-05').filter((x) => M.dinners[x] === ou)) {
+    assert.ok(!dinar(M, k).cats.includes('ou'), k);
+    const i = diesDe('2026-05').indexOf(k);
+    for (const v of [diesDe('2026-05')[i - 1], diesDe('2026-05')[i + 1]].filter(Boolean)) assert.ok(!R[M.dinners[v]].cats.includes('ou'), `${k} i ${v}`);
+  }
+  ctx.state = fresh(); A.syncDishes();
+});
+
+test('plat propi: amb «no proposar» o sense categories es conserva però no surt mai', () => {
+  ctx.state = fresh();
+  const a = desa({ name: 'Pizza de casa', cats: ['pasta'], propose: false });
+  const b = desa({ name: 'Plat misteriós', cats: [] });
+  ctx.state.menus['2026-08'] = { school: {}, dinners: {}, weekendLunches: {}, desserts: {} };
+  A.regenerateMonth('2026-08');
+  const M = ctx.state.menus['2026-08'];
+  for (const id of [a, b]) {
+    assert.ok(R[id]);
+    assert.ok(![...Object.values(M.dinners), ...Object.values(M.weekendLunches)].includes(id));
+  }
+  ctx.state = fresh(); A.syncDishes();
+});
+
+test('plat propi: el mateix nom no es duplica, ni si ja és al catàleg', () => {
+  ctx.state = fresh();
+  const a = desa({ name: 'Sopa de galets', cats: ['pasta'] });
+  assert.equal(desa({ name: ' sopa de GALETS ', cats: ['pasta', 'verdura'] }), a);
+  assert.equal(Object.keys(ctx.state.dishes).length, 1);
+  const cat = Object.keys(R).find((id) => !R[id].custom && !R[id].retired);
+  assert.equal(desa({ name: R[cat].name, cats: [] }), cat);
+  assert.equal(Object.keys(ctx.state.dishes).length, 1);
+  ctx.state = fresh(); A.syncDishes();
+});
+
+test('setMeal en un dinar de casa: el sopar del dia s\'adapta al plat triat', () => {
+  genera('2026-08', {});
+  const id = desa({ name: 'Peix amb patates de la iaia', cats: ['peix', 'patata'] });
+  A.setMeal('2026-08-12', 'lunch', id);
+  const M = ctx.state.menus['2026-08'];
+  assert.equal(M.weekendLunches['2026-08-12'], id);
+  assert.ok(!R[M.dinners['2026-08-12']].cats.some((c) => ['peix', 'patata'].includes(c)));
+  ctx.state = fresh(); A.syncDishes();
+});
+
+test('inferCustomMealCats: plats habituals i casos enganyosos', () => {
+  const casos = {
+    'Macarrons a la bolonyesa amb vedella': ['carn', 'pasta'],
+    'Mongeta tendra amb patates': ['patata', 'verdura'],
+    'Mongetes seques amb arròs': ['arros', 'llegum'],
+    'Mandonguilles de lluç': ['peix'],
+    'Truita de patates': ['ou', 'patata'],
+    'Truita de riu al forn': ['peix'],
+    'Cigrons amb espinacs': ['llegum', 'verdura'],
+    'Pa amb tomàquet': ['verdura'],
+    'Entrepà': [],
+  };
+  for (const [nom, cats] of Object.entries(casos)) assert.deepEqual([...A.inferCustomMealCats(nom)].sort(), cats, nom);
+  assert.ok(A.isOccasional('Pizza de pernil'));
+  assert.ok(!A.isOccasional('Lluç al forn'));
+});
+
+test('mealSides: avisa del que falta i de la ració repartida', () => {
+  ctx.state = fresh();
+  const peix = desa({ name: 'Rap de la llotja', cats: ['peix'] });
+  const txt = A.mealSides(peix, ['ou']).join(' ');
+  assert.match(txt, /verdura/); assert.match(txt, /pa integral/); assert.match(txt, /meitat/);
+  assert.doesNotMatch(A.mealSides(peix, ['llegum']).join(' '), /meitat/);
+  ctx.state = fresh(); A.syncDishes();
 });

@@ -9,7 +9,7 @@ const plain = (x) => JSON.parse(JSON.stringify(x));
 test('validateState: un estat buit o estrany dona l\'estat per defecte', () => {
   for (const raw of [null, undefined, 'x', [], 42]) {
     const s = plain(validateState(raw));
-    assert.deepEqual(Object.keys(s).sort(), ['feedback', 'inventory', 'mealOverrides', 'menus', 'shopDone', 'updatedAt']);
+    assert.deepEqual(Object.keys(s).sort(), ['dishes', 'feedback', 'inventory', 'mealOverrides', 'menus', 'shopDone', 'updatedAt']);
     assert.deepEqual(s.inventory, []);
   }
 });
@@ -48,5 +48,39 @@ test('mergeStates: inventari local només mana si s\'ha canviat aquí', () => {
   const remote = { ...base, inventory: [{ name: 'Ous' }, { name: 'Llet' }] };
   assert.deepEqual(plain(mergeStates(base, base, remote)).inventory.map((i) => i.name), ['Ous', 'Llet']);
   const local = { ...base, inventory: [] };
-  assert.deepEqual(plain(mergeStates(base, local, remote)).inventory, []);
+  // Aquí s'han tret els ous; la llet l'ha afegida l'altre mòbil i no es perd.
+  assert.deepEqual(plain(mergeStates(base, local, remote)).inventory, [{ name: 'Llet' }]);
+});
+
+test('mergeStates: dos mòbils editen dies diferents del mateix mes i no es trepitgen', () => {
+  const mes = (d) => ({ '2026-12': { school: { d17: { text: 'A' } }, dinners: { d20: 'x', d21: 'y' }, ...d } });
+  const b = { ...base, menus: mes() };
+  const local = { ...base, menus: mes({ dinners: { d20: 'local', d21: 'y' } }) };
+  const remote = { ...base, menus: mes({ school: { d17: { text: 'Editat per B' } } }) };
+  const m = plain(mergeStates(b, local, remote)).menus['2026-12'];
+  assert.equal(m.school.d17.text, 'Editat per B');
+  assert.deepEqual(m.dinners, { d20: 'local', d21: 'y' });
+});
+
+test('mergeStates: un mes importat a l\'altre mòbil mana sobre la proposta automàtica d\'aquest', () => {
+  const local = { ...base, menus: { '2027-01': { school: {}, dinners: { d8: 'proposta' } } } };
+  const remote = { ...base, menus: { '2027-01': { school: { d8: { text: 'Escola' } }, dinners: { d8: 'importat' } } } };
+  const m = plain(mergeStates(base, local, remote)).menus['2027-01'];
+  assert.equal(m.dinners.d8, 'importat');
+  assert.equal(m.school.d8.text, 'Escola');
+});
+
+test('mergeStates: valoració i comentari del mateix àpat, un a cada mòbil', () => {
+  const local = { ...base, feedback: { d1: { sat: 1, amount: 'tot' } } };
+  const remote = { ...base, feedback: { d1: { sat: 1, comment: 'nota' } } };
+  assert.deepEqual(plain(mergeStates(base, local, remote)).feedback.d1, { sat: 1, amount: 'tot', comment: 'nota' });
+});
+
+test('plats propis: validateState els neteja, un estat antic no en té i es fusionen', () => {
+  const bo = { name: 'Canelons', cats: ['pasta'], ingredients: ['Pasta'], propose: true };
+  const s = plain(validateState({ dishes: { 'meu-canelons': { ...bo, cats: ['pasta', 'inventada'] }, 'pasta-pesols': bo, 'meu-x': { cats: [] }, '__proto__x': 1 } }));
+  assert.deepEqual(s.dishes, { 'meu-canelons': bo });
+  assert.deepEqual(plain(validateState({ feedback: {} })).dishes, {});
+  const m = plain(mergeStates(base, { ...base, dishes: { 'meu-a': bo } }, { ...base, dishes: { 'meu-b': bo } }));
+  assert.deepEqual(Object.keys(m.dishes).sort(), ['meu-a', 'meu-b']);
 });

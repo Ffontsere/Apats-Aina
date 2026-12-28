@@ -1003,6 +1003,15 @@ nav.tabs{
 }
 .app-prompt-btn.ok{background:var(--ink);color:var(--paper)}
 .app-prompt-btn:active{transform:scale(.97)}
+.dish-label{font-size:12.5px;color:var(--muted);margin:12px 0 6px}
+.dish-cats{display:flex;flex-wrap:wrap;gap:6px}
+.dish-cat{padding:8px 11px;border:1.5px solid var(--line);border-radius:16px;background:var(--paper);color:var(--ink);font-family:inherit;font-size:13.5px;cursor:pointer}
+.dish-cat.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.dish-save{display:flex;align-items:center;gap:9px;margin-top:14px;font-size:14.5px;cursor:pointer}
+.dish-save input{width:20px;height:20px;flex:none}
+.dish-note{font-size:12.5px;color:var(--red);margin-top:6px;min-height:1em}
+.postre-tip{font-size:12.5px;color:var(--muted);margin-top:5px}
+.postre-tip:empty{display:none}
 
 /* INVENTORY STOCK BADGE */
 .inv-badge{
@@ -1212,6 +1221,7 @@ nav.tabs{
    ║    mealOverrides:  { "YYYY-MM-DD-(dinner|lunch)(-custom|-where)" },  ║
    ║    inventory:      [ {cat,name,qty} ],                               ║
    ║    shopDone:       { "ingredient name": true },                      ║
+   ║    dishes:         { "meu-...": {name,cats,ingredients,propose} },   ║
    ║    menus:          { "YYYY-MM": {school,dinners,weekendLunches} },   ║
    ║    updatedAt:      timestamp                                         ║
    ║  }                                                                   ║
@@ -1847,7 +1857,8 @@ function getSchoolMenu(dateKey){
    l'estiu es pot ajustar quan se sàpiga la data d'inici de curs. Si s'importa
    un menú escolar dins del període, aquell dia torna a ser lectiu automàticament. */
 const SCHOOL_VACATIONS = [
-  {from:'2026-07-28', to:'2026-09-13'}   // estiu 2026
+  {from:'2026-07-28', to:'2026-09-13'},  // estiu 2026
+  {from:'2027-01-01', to:'2027-01-07'}   // Nadal: el menú escolar torna el 08/01/2027
 ];
 function isVacation(dateKey){
   return SCHOOL_VACATIONS.some(v => dateKey >= v.from && dateKey <= v.to);
@@ -1977,6 +1988,79 @@ function nextDessert(dateKey, type, currentId){
   return ok[(i+1) % ok.length];
 }
 
+/* ======================================================================
+   PLATS PROPIS — plats apuntats a mà que es desen (state.dishes) i es tornen
+   a proposar amb les mateixes regles que el catàleg. Cada plat s'injecta a
+   RECIPES amb custom:true; si propose és false, no es proposa però es conserva.
+   ====================================================================== */
+const DISH_CATS = ['peix','carn','ou','llegum','verdura','pasta','arros','patata'];
+const DISH_ID = /^meu-[a-z0-9-]+$/;
+function isProposable(id){ return !!RECIPES[id] && !RECIPES[id].retired; }
+function cleanDishes(raw){
+  const out = {};
+  if(!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for(const [id,d] of Object.entries(raw)){
+    if(!DISH_ID.test(id) || !d || typeof d.name !== 'string' || !d.name.trim()) continue;
+    out[id] = {
+      name: d.name,
+      cats: (Array.isArray(d.cats) ? d.cats : []).filter(c=>DISH_CATS.includes(c)),
+      ingredients: (Array.isArray(d.ingredients) ? d.ingredients : []).filter(x=>typeof x==='string' && x.trim()),
+      propose: d.propose !== false
+    };
+  }
+  return out;
+}
+function syncDishes(){
+  for(const id of Object.keys(RECIPES)) if(RECIPES[id].custom){ delete RECIPES[id]; delete _recipeKeyCache[id]; }
+  for(const [id,d] of Object.entries(state.dishes || {})){
+    RECIPES[id] = { name:d.name, cats:d.cats, time:0, custom:true,
+      retired: !d.propose || !d.cats.length,
+      ingredients: d.ingredients.map(n=>({n, q:''})), steps:[] };
+  }
+}
+/* Desa un plat i en retorna l'id. Si el nom ja és al catàleg, fa servir aquella recepta. */
+function saveDish({name, cats, ingredients, propose}, currentId){
+  const norm = ingredientNorm(name);
+  const same = Object.keys(RECIPES).find(id => !RECIPES[id].custom && !RECIPES[id].retired && ingredientNorm(RECIPES[id].name)===norm);
+  if(same) return same;
+  const id = state.dishes?.[currentId] ? currentId : 'meu-' + (norm.replace(/ /g,'-') || hashStr(name));
+  state.dishes = cleanDishes({...(state.dishes||{}), [id]:{name:name.trim(), cats, ingredients, propose}});
+  syncDishes();
+  return id;
+}
+/* Plats que la guia 0-3 anys només accepta de tant en tant: per defecte no es proposen. */
+function isOccasional(name){
+  return /pernil|botifarra|salsitx|frankfurt|xori|fuet|llonganiss|bacon|embotit|nugget|pizza|kebab|tonyina/.test(ingredientNorm(name));
+}
+/* Fixa a mà el plat d'un àpat. En un dinar, recalcula els sopars que venen. */
+function setMeal(dateKey, type, id){
+  state.mealOverrides[dateKey+'-'+type] = id;
+  delete state.mealOverrides[dateKey+'-'+type+'-custom'];
+  if(type !== 'lunch') return;
+  if(isFreeDay(dateKey)){
+    // L'override també va sota la clau que llegeixen el render i la generació.
+    state.mealOverrides[dateKey+'-lunch-recipe'] = id;
+    const M = state.menus?.[dateKey.substring(0,7)];
+    if(M){ M.weekendLunches = M.weekendLunches || {}; M.weekendLunches[dateKey] = id; }
+  }
+  cascadeRecompute(dateKey);
+}
+
+/* Què falta per completar el plat (guia 0-3: verdura i farinaci a cada àpat, i
+   la ració de carn, peix o ou repartida si n'hi ha a dinar i a sopar). */
+function mealSides(id, refCats){
+  const r = RECIPES[id]; if(!r) return [];
+  const cats = r.cats || [], txt = ingredientNorm(r.ingredients.map(i=>i.n).join(' '));
+  const out = [];
+  if(!cats.includes('verdura')) out.push('Acompanya-ho amb verdura bullida.');
+  if(!cats.some(c=>['pasta','arros','patata'].includes(c)) && !/\bpatat|\bpa torrat/.test(txt)) out.push('Afegeix-hi pa integral.');
+  const p = c => (c||[]).some(x=>PROT.includes(x));
+  if(p(cats) && p(refCats)) out.push('Avui ja ha menjat carn, peix o ou: posa-n\'hi la meitat de la ració.');
+  return out;
+}
+
+function todayKey(){ return fmtDate(new Date()); }
+
 function getDefaultDinner(dateKey){
   const ym = dateKey.substring(0,7);
   const m = state.menus?.[ym]?.dinners?.[dateKey];
@@ -1999,12 +2083,22 @@ function getWeekendLunch(dateKey){
 
 // Migració: copia les constants hardcoded a state.menus la primera vegada
 // que es carrega un mes (perquè quedin al Gist i puguin ser editats/sincronitzats)
+const ALGO_V = 2;   // pujar-lo quan canviïn les regles o el catàleg
 function ensureMonthInState(ym){
   if(!state.menus) state.menus = {};
   if(state.menus[ym]){
     // El mes ja existeix: pot venir del Gist amb sopars buits o invàlids
     // (estat antic). Reparem els forats sense tocar el que sigui vàlid.
-    const changed = regenerateMonth(ym);
+    const M = state.menus[ym];
+    let changed = regenerateMonth(ym);
+    // Mesos sense menú escolar generats amb regles antigues: refem els dies que venen.
+    if(M.v !== ALGO_V){
+      if(!Object.keys(M.school||{}).length){
+        const t = new Date(); t.setDate(t.getDate()+1);
+        regenerateMonth(ym, fmtDate(t));
+      }
+      M.v = ALGO_V; changed = true;
+    }
     if(changed) scheduleSave();
     return;
   }
@@ -2024,7 +2118,7 @@ function ensureMonthInState(ym){
   // Crea l'entrada del mes (encara que només tinguem l'escola, per poder-hi
   // persistir després els sopars/dinars generats).
   const hadData = Object.keys(school).length || Object.keys(dinners).length || Object.keys(weekendLunches).length;
-  state.menus[ym] = { school, dinners, weekendLunches, desserts: {} };
+  state.menus[ym] = { school, dinners, weekendLunches, desserts: {}, v: ALGO_V };
   const changed = regenerateMonth(ym);
   if(hadData || changed) scheduleSave();
 }
@@ -2034,6 +2128,44 @@ function ensureMonthInState(ym){
    valors ja definits (importats o editats manualment). Si fromKey ve donat,
    només (re)genera els dies a partir d'aquell — útil per al recàlcul automàtic
    en cascada quan s'edita un dinar. Retorna true si ha canviat alguna cosa. */
+/* Fa lloc als plats propis en un mes que ja té proposta (o menú importat): si un
+   plat no surt en 14 dies cap a cada banda, substitueix el sopar dels dies
+   on compleix totes les regles. Mai toca avui, el passat, ni un sopar fixat o
+   valorat, ni posa més de 2 plats propis per setmana. */
+function placeOwnDishes(ym){
+  const M = state.menus[ym], today = todayKey();
+  const own = Object.keys(state.dishes || {}).filter(isProposable).sort();
+  if(!own.length) return false;
+  const shift = (k,n) => { const d = new Date(k+'T12:00:00'); d.setDate(d.getDate()+n); return fmtDate(d); };
+  const mealsOn = k => [storedDinnerId(k), isFreeDay(k) ? storedWeekendLunchId(k) : null].filter(Boolean);
+  const prot = id => id ? RECIPES[id].cats.filter(c=>PROT.includes(c)) : [];
+  const usedNear = (id,k) => { for(let i=-14;i<=14;i++) if(mealsOn(shift(k,i)).includes(id)) return true; return false; };
+  const ownNear = k => { let n=0; for(let i=-6;i<=6;i++) n += mealsOn(shift(k,i)).filter(x=>RECIPES[x].custom).length; return n; };
+  let changed = false;
+  for(const id of own){
+    const cats = RECIPES[id].cats, p = prot(id), ing = recipeKeyIngredients(id);
+    for(const k of Object.keys(M.dinners).sort()){
+      if(k <= today || state.mealOverrides[k+'-dinner'] !== undefined || state.mealOverrides[k+'-dinner-custom'] || isRated(k+'-dinner')) continue;
+      if(RECIPES[M.dinners[k]]?.custom || usedNear(id,k) || ownNear(k) >= 2) continue;
+      const free = isFreeDay(k), school = getSchoolMenu(k), lunchId = free ? storedWeekendLunchId(k) : null;
+      if(free ? !lunchId : !school) continue;            // sense dinar conegut no es pot complementar
+      const lunchCats = free ? RECIPES[lunchId].cats : (school.cats || []);
+      const lunchIng = keyIngredients(free ? recipeText(lunchId) : (state.mealOverrides[k+'-lunch'] || school.text));
+      if(scoreDinnerForSchoolLunch(cats, lunchCats) < 0) continue;
+      if([...ing].some(t => lunchIng.has(t) && !MINOR_ING.has(t))) continue;
+      const near = [storedDinnerId(shift(k,-1)), storedDinnerId(shift(k,1)), isFreeDay(shift(k,1)) ? storedWeekendLunchId(shift(k,1)) : null];
+      const adj = getAdjacentDayProteins(k);
+      if(p.some(c => adj.has(c) || near.some(n => prot(n).includes(c)))) continue;
+      const wk = getWeekCatCounts(k, true);
+      const full = p.some(c => (wk[c]||0) + 1 > WEEK_MAX[c]) || (cats.includes('llegum') && (wk.llegum||0) + 1 > 4)
+        || (p.includes('carn') && hasRedMeat(recipeText(id)) && (wk.vermella||0) + 1 > RED_MAX);
+      if(!full){ M.dinners[k] = id; changed = true; }
+    }
+  }
+  return changed;
+}
+
+function isRated(key){ const f = state.feedback?.[key]; return !!(f && (f.sat || f.amount)); }
 function regenerateMonth(ym, fromKey){
   if(!state.menus?.[ym]) return false;
   const M = state.menus[ym];
@@ -2042,19 +2174,24 @@ function regenerateMonth(ym, fromKey){
   const [y,mo] = ym.split('-').map(Number);
   const daysInMonth = new Date(y, mo, 0).getDate();
   let changed = false;
+  const today = todayKey();
+  // Un recàlcul mai toca dies passats: reescriuria el que l'Aina ja va menjar.
+  if(fromKey && fromKey < today) fromKey = today;
   for(let day=1; day<=daysInMonth; day++){
     const k = `${ym}-${String(day).padStart(2,'0')}`;
     if(fromKey && k < fromKey) continue;        // cascada: només dies posteriors
     // Dia lliure = cap de setmana, festiu escolar o vacances → l'app proposa dinar.
     const freeDay = isFreeDay(k);
     // No tornem a generar el que l'usuari ha fixat manualment via overrides.
-    const lunchLocked = state.mealOverrides[k+'-lunch-recipe'] !== undefined;
-    const dinnerLocked = state.mealOverrides[k+'-dinner'] !== undefined;
+    const lunchLocked = state.mealOverrides[k+'-lunch-recipe'] !== undefined || (fromKey && isRated(k+'-lunch'));
+    const dinnerLocked = state.mealOverrides[k+'-dinner'] !== undefined || (fromKey && isRated(k+'-dinner'));
 
     // Un valor és "vàlid" si és un id de recepta existent. Buit, null o id
     // inexistent (estat antic corromput) es tracta com a absent i es regenera.
-    const lunchValid = M.weekendLunches[k] && RECIPES[M.weekendLunches[k]];
-    const dinnerValid = M.dinners[k] && RECIPES[M.dinners[k]];
+    // Un plat retirat val per als dies passats, però no per als que venen.
+    const valid = id => id && RECIPES[id] && (k < today || isProposable(id));
+    const lunchValid = valid(M.weekendLunches[k]);
+    const dinnerValid = valid(M.dinners[k]);
 
     if(freeDay && !lunchLocked){
       if(fromKey || !lunchValid){
@@ -2084,6 +2221,7 @@ function regenerateMonth(ym, fromKey){
       }
     }
   }
+  if(placeOwnDishes(ym)) changed = true;
   return changed;
 }
 
@@ -2094,7 +2232,7 @@ function cascadeRecompute(fromKey){
   const ym = fromKey.substring(0,7);
   if(!state.menus?.[ym]){ ensureMonthInState(ym); return; }
   // El propi dia: esborra el sopar (si no és override manual) per regenerar-lo.
-  if(state.mealOverrides[fromKey+'-dinner'] === undefined){
+  if(fromKey >= todayKey() && state.mealOverrides[fromKey+'-dinner'] === undefined && !isRated(fromKey+'-dinner')){
     delete state.menus[ym].dinners[fromKey];
   }
   regenerateMonth(ym, fromKey);
@@ -2112,6 +2250,11 @@ async function importMonthlyMenu(){
     const data = JSON.parse(text);
     const ym = data.month || data.ym;   // accepta tots dos noms de clau
     if(!/^\d{4}-\d{2}$/.test(ym)) throw new Error('YM invàlid');
+    // Un esquema equivocat esborraria el mes en silenci: s'atura abans.
+    const day = k => k.startsWith(ym+'-') && /^\d{4}-\d{2}-\d{2}$/.test(k);
+    const sch = Object.entries(data.school || {});
+    if(!sch.length || !sch.every(([k,v]) => day(k) && v && (v.festiu || (typeof v.text==='string' && Array.isArray(v.cats)))))
+      throw new Error('esquema');
     if(!state.menus) state.menus = {};
     // Posem el que ve al JSON (normalment només l'escola). Els sopars i dinars
     // de cap de setmana que no vinguin definits es generaran tot seguit.
@@ -2119,14 +2262,14 @@ async function importMonthlyMenu(){
       school: data.school || {},
       dinners: data.dinners || {},
       weekendLunches: data.weekendLunches || {},
-      desserts: data.desserts || {}
+      desserts: data.desserts || {}, v: ALGO_V
     };
     regenerateMonth(ym);   // pre-computa i persisteix sopars/dinars que faltin
     scheduleSave();
     toast(`Menú ${ym} importat ✓`);
     renderWeek();
   }catch(e){
-    toast('Error: JSON invàlid', true);
+    toast(e.message==='esquema' ? 'Error: el menú escolar no té el format esperat. No s\'ha canviat res.' : 'Error: JSON invàlid', true);
   }
 }
 
@@ -2140,7 +2283,7 @@ function getFavorites(){
     const dateKey = k.replace('-dinner','');
     const ym = dateKey.substring(0,7);
     // Lookup DIRECTE (sense getDefaultDinner) per evitar recursió amb ensureMonthInState.
-    const recipeKey = state.mealOverrides?.[k]
+    const recipeKey = fb.plat || state.mealOverrides?.[k]
                    || state.menus?.[ym]?.dinners?.[dateKey]
                    || DEFAULT_DINNERS[dateKey];
     if(!recipeKey) return;
@@ -2163,21 +2306,24 @@ function inferCustomMealCats(name){
   const cats = new Set();
   const test = (pat) => new RegExp(pat).test(s);
 
-  if(test('\\b(pollastre|gall|hamburguesa|salsitxa|llom|costella|porc|vedella|xai|carn|botifarra|pernil|fricando|estofat|mandonguilles|albondig|frankfurt|nuggets|kebab|gall dindi)\\b'))
+  if(test('\\b(pollastre|gall d|gall dindi|hamburgues|salsitx|llom|costell|porc|vedella|xai|conill|carn|botifarr|pernil|fricando|estofat de|mandonguill|frankfurt|nugget|kebab|fetge|bistec|escalop)'))
     cats.add('carn');
-  if(test('\\b(salmo|lluc|tonyina|peix|gambes|llagost|musclos|cloisses|sipia|calamar|sardin|verat|bacalla|lluerna|moll|rap|donzella|maire|bonito|emperador|merluza|pescado)\\b'))
+  if(test('\\b(salmo|lluc|tonyina|peix|gamb|llagost|musclo|cloiss|sipi|calamar|sardin|verat|bacalla|lluern|molls?\\b|rap\\b|donzella|maire|bonitol?|emperador|merluza|pescad|orada|llobarro|truita de riu|seito|anxov)'))
     cats.add('peix');
-  if(test('\\b(ou|truita|remenat|tortilla|huevo|omelette)\\b'))
+  // "Mandonguilles de lluç", "llom de salmó": són peix, no carn.
+  if(cats.has('peix') && cats.has('carn') && !test('\\b(pollastre|gall d|gall dindi|porc|vedella|xai|conill|carn|botifarr|pernil|salsitx|fetge)'))
+    cats.delete('carn');
+  if(test('\\b(ous?|remenats?|tortilla|huevos?|omelette)\\b') || (test('\\btruit') && !test('truit[a-z]* de riu')))
     cats.add('ou');
-  if(test('\\b(llenties|cigrons|mongetes|fesols|llegums|hummus|fava|llentilles|garbanz|judias|alubias)\\b'))
+  if(test('\\b(llenti|llentill|cigro|mongetes?\\b(?! tendr)|fesol|llegum|hummus|fav(a|es)\\b|pesols?\\b|garbanz|judias|alubias)'))
     cats.add('llegum');
-  if(test('\\b(verdura|bledes|espinacs|amanida|carbasso|broquil|pastanaga|pebrot|samfaina|porro|cogombre|tomaquet|enciam|escarola|coliflor|brocoli|alfabreg|api|all|crema de|sopa de|gaspatxo|menestra|pisto|menjar blanc|pure de)\\b'))
+  if(test('\\b(verdur|bledes|espinac|amanid|carbass|broquil|pastanag|pebrot|samfain|porros?\\b|cogombr|tomaquet|enciam|escarol|coliflor|brocoli|api\\b|col\\b|cols\\b|crema de (?!cacau)|gaspatxo|menestra|pisto|mongeta tendra|mongetes tendres|xampiny|bolets|carxof|alberginia|escudella)'))
     cats.add('verdura');
-  if(test('\\b(pasta|espagueti|macarrons|fideu|tallarins|lasanya|raviol|nyoqui|pizza|canelons|tortellin|gnocchi|fideua)\\b'))
+  if(test('\\b(pasta|espagueti|macarr|fideu|tallarin|lasany|ravioli|nyoqui|pizza|canelon|tortellin|gnocchi|galets|espirals|escudella)'))
     cats.add('pasta');
-  if(test('\\b(arros|risotto|paella|sushi)\\b'))
+  if(test('\\b(arros|risotto|paella|sushi)'))
     cats.add('arros');
-  if(test('\\b(patata|puree|patates|chips|frites|trumfa|monchet|gratinats)\\b'))
+  if(test('\\b(patat|trumf|trinxat)') && !test('patates xips'))
     cats.add('patata');
 
   return Array.from(cats);
@@ -2328,7 +2474,7 @@ const KEY_ING = [
   ['carbassa',/\bcarbassa\b/],
   ['pastanaga',/pastanag/],
   ['patata',/\bpatat/],
-  ['mongeta-tendra',/mongetes? tendr/],
+  ['mongeta-tendra',/monget(a|es) tendr/],
   ['mongetes',/\bmongetes?\b(?! tendr)/],
   ['llenties',/\b(llenties|llentilles)\b/],
   ['cigrons',/\bcigrons\b/],
@@ -2375,7 +2521,7 @@ const _recipeKeyCache = {};
 function recipeKeyIngredients(id){
   if(_recipeKeyCache[id]) return _recipeKeyCache[id];
   const r = RECIPES[id];
-  return (_recipeKeyCache[id] = keyIngredients(r ? (r.ingredients||[]).map(i=>i.n).join(' · ') : ''));
+  return (_recipeKeyCache[id] = keyIngredients(r ? (r.custom ? r.name+' · ' : '') + (r.ingredients||[]).map(i=>i.n).join(' · ') : ''));
 }
 
 /* Sopars veïns: ahir (generat o fixat) i demà NOMÉS si l'usuari l'ha fixat
@@ -2397,21 +2543,33 @@ function getNeighbourDinners(dateKey){
 
 /* Categories ja assignades a la setmana (dl-dg) de dateKey: dinars (escola o
    casa) de tota la setmana + sopars anteriors a dateKey. */
-function getWeekCatCounts(dateKey){
+/* wholeWeek: compta també els sopars posteriors (quan ja són definitius). */
+function getWeekCatCounts(dateKey, wholeWeek){
   const d = new Date(dateKey+'T12:00:00');
   const mon = new Date(d); mon.setDate(d.getDate() - (d.getDay()===0 ? 6 : d.getDay()-1));
   const cnt = {};
-  const addCats = cs => (cs||[]).forEach(c=>{ cnt[c]=(cnt[c]||0)+1; });
+  const addCats = (cs, txt) => {
+    (cs||[]).forEach(c=>{ cnt[c]=(cnt[c]||0)+1; });
+    if((cs||[]).includes('carn') && hasRedMeat(txt)) cnt.vermella = (cnt.vermella||0)+1;
+  };
   for(let i=0;i<7;i++){
     const dt = new Date(mon); dt.setDate(mon.getDate()+i);
     const k = fmtDate(dt);
     const sc = getSchoolMenu(k);
-    if(sc && !sc.festiu) addCats(sc.cats);
-    else { const l = storedWeekendLunchId(k); if(l) addCats(RECIPES[l].cats); }
-    if(k < dateKey){ const sd = storedDinnerId(k); if(sd) addCats(RECIPES[sd].cats); }
+    if(sc && !sc.festiu) addCats(sc.cats, sc.text);
+    else { const l = storedWeekendLunchId(k); if(l) addCats(RECIPES[l].cats, recipeText(l)); }
+    if(k < dateKey || (wholeWeek && k > dateKey)){ const sd = storedDinnerId(k); if(sd) addCats(RECIPES[sd].cats, recipeText(sd)); }
   }
   return cnt;
 }
+/* Carn vermella o processada en un text de menú o en una llista d'ingredients. */
+function hasRedMeat(text){
+  return (text||'').split('·').map(ingredientNorm).some(t =>
+    /vedella|\bporc\b|\bxai\b|botifarra|pernil|salsitx|fricando|carn picada|hamburgues|mandonguill|estofat de carn/.test(t)
+    && !/pollastre|\bgall\b|conill|lluc|peix|salmo/.test(t));
+}
+function recipeText(id){ const r = RECIPES[id]; return r ? r.name+' · '+(r.ingredients||[]).map(i=>i.n).join(' · ') : ''; }
+const RED_MAX = 2;                         // carn vermella o processada, per setmana
 const WEEK_MAX = {peix:3, carn:4, ou:4};   // límits de l'apartat "Equilibri setmanal"
 
 /* Genera una proposta per a un àpat donat (sopar, o dinar de cap de setmana),
@@ -2430,7 +2588,7 @@ function pickMeal(dateKey, refCats, avoidRecipes, refText){
   const d = new Date(dateKey+'T12:00:00');
   const isWeekday = d.getDay()>=1 && d.getDay()<=5;
 
-  const scored = Object.entries(RECIPES).map(([id,r])=>{
+  const scored = Object.entries(RECIPES).filter(([id])=>isProposable(id)).map(([id,r])=>{
     let score = scoreDinnerForSchoolLunch(r.cats||[], refCats);
     if(avoidRecipes.has(id)) score += VETO;          // mai el mateix plat al mateix dia
     if(recentlyUsed.has(id)) score -= 300;            // domina amb molt marge
@@ -2450,9 +2608,11 @@ function pickMeal(dateKey, refCats, avoidRecipes, refText){
     rk.forEach(t=>{ if(nb.ing.has(t) && !COMMON_ING.has(t)) score -= 100; });
     // NOU — no superar els màxims setmanals de peix/carn/ous; llegum fins a 3.
     recProt.forEach(p => { if((wk[p]||0) + 1 > WEEK_MAX[p]) score -= 120; });
+    if(recProt.includes('carn') && (wk.vermella||0) >= RED_MAX && hasRedMeat(recipeText(id))) score -= 120;
+    if(r.custom) score += 8;                          // els plats de casa, una mica primer
     if((r.cats||[]).includes('llegum') && (wk.llegum||0) < 3) score += 10;
     if(favs.has(id)) score += 5;
-    if(isWeekday && r.time <= 20) score += 3;
+    if(isWeekday && r.time && r.time <= 20) score += 3;
     // Desempat dispers i estable: hash de (id+dia)
     score += (hashStr(id+dateKey) % 17);
     return {id, score, time:r.time};
@@ -2487,7 +2647,7 @@ function smartWeekendLunch(dateKey){
   const adjacentProt = getAdjacentDayProteins(dateKey);   // dinars veïns (escola/casa)
   const nb = getNeighbourDinners(dateKey);                // sopar d'ahir
   const wk = getWeekCatCounts(dateKey);
-  const scored = Object.entries(RECIPES).map(([id,r])=>{
+  const scored = Object.entries(RECIPES).filter(([id])=>isProposable(id)).map(([id,r])=>{
     const cats = r.cats||[];
     let score = 0;
     if(recentlyUsed.has(id)) score -= 300;
@@ -2496,6 +2656,8 @@ function smartWeekendLunch(dateKey){
     if(lp.some(p => adjacentProt.has(p))) score -= 200;
     if(lp.some(p => nb.prot.has(p))) score -= 300;
     lp.forEach(p => { if((wk[p]||0) + 1 > WEEK_MAX[p]) score -= 120; });
+    if(lp.includes('carn') && (wk.vermella||0) >= RED_MAX && hasRedMeat(recipeText(id))) score -= 120;
+    if(r.custom) score += 8;
     if(favs.has(id)) score += 5;
     // Dinar: preferim plat amb proteïna animal i verdura (àpat principal)
     if(cats.some(c=>PROT.includes(c))) score += 15;
@@ -2526,7 +2688,7 @@ function haveIngredient(name){
 }
 function getFeasibility(recipeKey){
   const r = RECIPES[recipeKey];
-  if(!r || !r.ingredients?.length) return 0;
+  if(!r || !r.ingredients?.length) return null;   // plat propi sense ingredients
   const have = r.ingredients.filter(ing => haveIngredient(ing.n)).length;
   return Math.round(have / r.ingredients.length * 100);
 }
@@ -2577,7 +2739,8 @@ async function apiGet(){
     }
   });
   const gist = await r.json();
-  const content = gist.files?.[GIST_FILE]?.content || '{}';
+  const content = gist.files?.[GIST_FILE]?.content;
+  if(!content) throw new Error('BUIT');   // mai fusionem contra un remot buit
   return JSON.parse(content);
 }
 async function apiPut(state){
@@ -2601,15 +2764,27 @@ let state = {
   mealOverrides: {},
   inventory: DEFAULT_INVENTORY,
   shopDone: {},
+  dishes: {}, // plats propis { "meu-...": {name, cats, ingredients, propose} }
   menus: {}  // { "2026-06": { school:{}, dinners:{}, weekendLunches:{} } }
 };
 
 let weekStart = mondayOf(new Date());
 let saveTimer = null;
 let pendingSave = false;
+let saveSeq = 0;          // puja a cada canvi local
+let saving = false;       // hi ha un desat en marxa
+let retryDelay = 8000;
+
+/* Substitueix l'estat sencer (càrrega o fusió) i hi torna a connectar els plats propis. */
+function applyState(next){
+  Object.assign(state, next);
+  syncDishes();
+}
 
 function scheduleSave(){
   pendingSave = true;
+  saveSeq++;
+  localCache.write(state);   // el canvi queda al mòbil encara que es tanqui l'app
   if (saveTimer) clearTimeout(saveTimer);
   setSync('guardant...');
   saveTimer = setTimeout(doSave, 600);
@@ -2635,90 +2810,87 @@ document.addEventListener('visibilitychange', ()=>{
 // conflictes amb l'altre dispositiu i fer un merge intel·ligent abans d'escriure.
 let baseState = null;
 
-// Merge tri-via: per a cada clau de cada objecte de l'estat, si el local
-// difereix de la base → mantenim local; si el remote ha canviat però el local
-// no ha tocat aquesta clau → adoptem el valor del remote.
+// Fusió a tres bandes, clau a clau: el que s'ha tocat aquí mana; la resta ve del
+// remot. `depth` = nivells d'objecte on es torna a baixar (menus: mes → secció → dia).
+const sameJson = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+function mergeMap(b, l, r, depth, keepRemoteNew){
+  b = b || {}; l = l || {}; r = r || {};
+  const out = {...r};
+  for(const k of new Set([...Object.keys(b), ...Object.keys(l)])){
+    if(sameJson(l[k], b[k])) continue;                       // aquí no s'ha tocat
+    if(depth > 0 && isObj(l[k]) && isObj(r[k])) out[k] = mergeMap(b[k], l[k], r[k], depth-1, keepRemoteNew);
+    else if(l[k] === undefined){ if(sameJson(b[k], r[k])) delete out[k]; }
+    // Dia nou a totes dues bandes: normalment aquí és una proposta automàtica i al
+    // remot pot ser el menú importat amb l'altre mòbil. Mana el remot.
+    else if(keepRemoteNew && b[k] === undefined && r[k] !== undefined) continue;
+    else out[k] = l[k];
+  }
+  return out;
+}
 function mergeStates(base, local, remote){
   const merged = JSON.parse(JSON.stringify(remote));
-  const mergeObj = (key) => {
-    const b = base?.[key] || {};
-    const l = local?.[key] || {};
-    const r = remote?.[key] || {};
-    const out = {...r};
-    // Per cada clau modificada localment respecte la base, prioritzar el local
-    for(const k of Object.keys(l)){
-      if(JSON.stringify(l[k]) !== JSON.stringify(b[k])){
-        out[k] = l[k];
-      }
-    }
-    // Eliminacions locals (clau que existia a base i ja no a local)
-    for(const k of Object.keys(b)){
-      if(!(k in l) && JSON.stringify(b[k]) === JSON.stringify(r[k])){
-        delete out[k];
-      }
-    }
-    merged[key] = out;
+  const m = (key, depth, keep) => { merged[key] = mergeMap(base?.[key], local?.[key], remote?.[key], depth, keep); };
+  m('feedback', 1); m('mealOverrides', 0); m('shopDone', 0); m('dishes', 0); m('menus', 2, true);
+  // Inventari: llista → mapa per nom, perquè dos mòbils puguin afegir coses alhora
+  const byName = list => {
+    const o = {}, n = {};
+    (list||[]).forEach(i => { const k = (i.name||'').toLowerCase(); n[k] = (n[k]||0)+1; o[k+'#'+n[k]] = i; });
+    return o;
   };
-  ['feedback','mealOverrides','shopDone','menus'].forEach(mergeObj);
-  // Inventari: array. Estratègia simple: si el local difereix de la base,
-  // prioritzar local (els canvis manuals d'inventari són voluntaris i conscients)
-  if(JSON.stringify(local.inventory) !== JSON.stringify(base?.inventory)){
-    merged.inventory = local.inventory;
-  }
+  merged.inventory = Object.values(mergeMap(byName(base?.inventory), byName(local?.inventory), byName(remote?.inventory), 0));
   merged.updatedAt = Date.now();
-  return merged;
+  return JSON.parse(JSON.stringify(merged));
+}
+
+/* Baixa el remot. Si hi ha canvis locals pendents, els hi suma en lloc de perdre'ls. */
+async function pullState(){
+  const remote = validateState(await apiGet());
+  applyState(pendingSave ? mergeStates(baseState, state, remote) : remote);
+  baseState = remote;
+  localCache.write(state);
+  if(pendingSave) scheduleSave();
+}
+
+/* Un intent de desat: SEMPRE llegeix i fusiona abans d'escriure. Si no es pot
+   llegir el remot, no s'escriu a cegues. */
+async function pushState(){
+  const remote = validateState(await apiGet());
+  applyState(mergeStates(baseState || remote, state, remote));
+  const seq = saveSeq;
+  const snapshot = JSON.stringify(state);
+  await apiPut(JSON.parse(snapshot));
+  baseState = JSON.parse(snapshot);
+  pendingSave = seq !== saveSeq;       // s'ha editat res mentre desàvem?
+  localCache.write(state);
 }
 
 async function doSave(){
+  if(saving) return;                   // el desat en marxa ja reprogramarà si cal
+  saving = true;
+  if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; }
   setSync('guardant...');
-  // Sempre desa la versió local a localStorage primer (cache offline robusta)
   localCache.write(state);
   try{
-    // Conflict check: rellegir el remot abans d'escriure si hi havia base
-    let toPush = state;
-    if(baseState && state.updatedAt){
-      try{
-        const remote = validateState(await apiGet());
-        if(remote.updatedAt && remote.updatedAt > (baseState.updatedAt||0)){
-          // Algú altre ha escrit entremig → merge
-          toPush = mergeStates(baseState, state, remote);
-          Object.assign(state, toPush); // actualitzem estat local amb el merge
-        }
-      }catch(e){
-        // si el GET preliminar falla, continuem amb el push (acceptem el risc)
-      }
+    await pushState();
+    retryDelay = 8000;
+    if(pendingSave) saveTimer = setTimeout(doSave, 600);
+    else {
+      setSync('✓ desat');
+      setTimeout(()=>{ if(!pendingSave) setSync('OK'); }, 2000);
     }
-    toPush.updatedAt = Date.now();
-    await apiPut(toPush);
-    baseState = JSON.parse(JSON.stringify(toPush));
-    localCache.write(state);
-    pendingSave = false;
-    setSync('✓ desat');
-    setTimeout(()=>{ if(!pendingSave) setSync('OK'); }, 2000);
   }catch(e){
     if(e.message==='AUTH'){
       setSync('ERROR AUTH');
       toast('Token invàlid. Tanca sessió i torna a entrar.', true);
     } else {
       setSync('offline · desat local');
-      // Reintent passat un temps; els canvis ja són a localStorage
-      setTimeout(async ()=>{
-        if(pendingSave){
-          try{
-            state.updatedAt = Date.now();
-            await apiPut(state);
-            baseState = JSON.parse(JSON.stringify(state));
-            pendingSave = false;
-            setSync('✓ desat');
-            setTimeout(()=>{ if(!pendingSave) setSync('OK'); }, 2000);
-          }catch(e2){
-            setSync('! offline');
-          }
-        }
-      }, 8000);
+      saveTimer = setTimeout(doSave, retryDelay);
+      retryDelay = Math.min(retryDelay*2, 120000);
     }
-  }
+  }finally{ saving = false; }
 }
+window.addEventListener('online', ()=>{ if(pendingSave) doSave(); });
 
 function setSync(t){
   const el = document.getElementById('sync-status');
@@ -2772,7 +2944,7 @@ const localCache = {
   write(state){
     try{
       localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify({
-        state, savedAt: Date.now()
+        state, base: baseState, pending: pendingSave, savedAt: Date.now()
       }));
     }catch(e){ /* quota exceeded? ignora */ }
   },
@@ -2785,13 +2957,14 @@ const localCache = {
 function validateState(raw){
   // Si l'objecte no és res, torna estat per defecte
   if(!raw || typeof raw !== 'object' || Array.isArray(raw)){
-    return { feedback:{}, mealOverrides:{}, inventory:[], shopDone:{}, menus:{}, updatedAt:Date.now() };
+    return { feedback:{}, mealOverrides:{}, inventory:[], shopDone:{}, dishes:{}, menus:{}, updatedAt:Date.now() };
   }
   const out = {
     feedback: (raw.feedback && typeof raw.feedback==='object') ? raw.feedback : {},
     mealOverrides: (raw.mealOverrides && typeof raw.mealOverrides==='object') ? raw.mealOverrides : {},
     inventory: Array.isArray(raw.inventory) ? raw.inventory.filter(i=>i && typeof i.name==='string') : [],
     shopDone: (raw.shopDone && typeof raw.shopDone==='object') ? raw.shopDone : {},
+    dishes: cleanDishes(raw.dishes),
     menus: (raw.menus && typeof raw.menus==='object') ? raw.menus : {},
     updatedAt: typeof raw.updatedAt==='number' ? raw.updatedAt : Date.now()
   };
@@ -2832,6 +3005,80 @@ function appPrompt(title, initialValue='', placeholder=''){
       if(e.target===overlay) close(null);
     });
     requestAnimationFrame(()=> overlay.classList.add('show'));
+  });
+}
+
+/* Fitxa d'un plat apuntat a mà. Retorna {name, cats, ingredients, propose, save} o null.
+   Les categories es detecten pel nom i es poden corregir: d'elles depenen les regles. */
+const CAT_LABEL = {peix:'Peix',carn:'Carn',ou:'Ou',llegum:'Llegum',verdura:'Verdura',pasta:'Pasta',arros:'Arròs',patata:'Patata'};
+function appDish({title, name='', cats=null, ingredients=[], propose=null, catsOnly=false, editing=false}){
+  return new Promise(resolve=>{
+    const overlay = document.createElement('div');
+    overlay.className = 'app-prompt-overlay';
+    overlay.innerHTML = `
+      <div class="app-prompt-card">
+        <div class="app-prompt-title">${esc(title)}</div>
+        <input type="text" class="app-prompt-input" id="dish-name" value="${esc(name)}" placeholder="Ex: canelons d'espinacs" ${catsOnly?'readonly':''}>
+        <div class="dish-label">Què porta?</div>
+        <div class="dish-cats">${DISH_CATS.map(c=>`<button type="button" class="dish-cat" data-cat="${c}" aria-pressed="false">${CAT_LABEL[c]}</button>`).join('')}</div>
+        <div ${catsOnly?'hidden':''}>
+          <div class="dish-label">Ingredients (opcional, separats per comes)</div>
+          <input type="text" class="app-prompt-input" id="dish-ing" value="${esc(ingredients.join(', '))}" placeholder="Ex: pasta, espinacs, formatge">
+          <label class="dish-save"><input type="checkbox" id="dish-save"> <span>Desa'l i proposa'l en el futur</span></label>
+          <div class="dish-note" id="dish-note"></div>
+        </div>
+        <div class="app-prompt-actions">
+          <button class="app-prompt-btn cancel">Cancel·lar</button>
+          <button class="app-prompt-btn ok">D'acord</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const $ = q => overlay.querySelector(q);
+    const sel = new Set(cats || inferCustomMealCats(name));
+    let touchedCats = !!cats, touchedSave = propose !== null;
+    if(touchedSave) $('#dish-save').checked = propose;
+    const refresh = ()=>{
+      const n = $('#dish-name').value.trim();
+      if(!touchedCats){ sel.clear(); inferCustomMealCats(n+' '+$('#dish-ing').value).forEach(c=>sel.add(c)); }
+      overlay.querySelectorAll('.dish-cat').forEach(b=>{
+        const on = sel.has(b.dataset.cat);
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      });
+      const occ = isOccasional(n+' '+$('#dish-ing').value);
+      $('#dish-save').disabled = !n || !sel.size;
+      if(!touchedSave) $('#dish-save').checked = !!n && sel.size>0 && !occ;
+      if(!sel.size) $('#dish-save').checked = false;
+      $('#dish-note').textContent = !n ? '' : !sel.size ? 'Marca què porta per poder-lo proposar.'
+        : occ ? 'Embotits, precuinats i tonyina de llauna: millor només de tant en tant.' : '';
+    };
+    const close = val=>{
+      overlay.classList.add('closing');
+      setTimeout(()=> overlay.remove(), 200);
+      resolve(val);
+    };
+    const ok = ()=> close({
+      name: $('#dish-name').value.trim(), cats: DISH_CATS.filter(c=>sel.has(c)),
+      ingredients: $('#dish-ing').value.split(',').map(x=>x.trim()).filter(Boolean),
+      propose: $('#dish-save').checked, save: $('#dish-save').checked
+    });
+    overlay.querySelectorAll('.dish-cat').forEach(b=> b.onclick = ()=>{
+      touchedCats = true;
+      sel.has(b.dataset.cat) ? sel.delete(b.dataset.cat) : sel.add(b.dataset.cat);
+      refresh();
+    });
+    $('#dish-save').onchange = ()=>{ touchedSave = true; refresh(); };
+    $('#dish-name').addEventListener('input', refresh);
+    $('#dish-ing').addEventListener('input', refresh);
+    $('.ok').onclick = ok;
+    $('.cancel').onclick = ()=> close(null);
+    overlay.addEventListener('keydown', e=>{
+      if(e.key==='Enter' && e.target.tagName==='INPUT' && e.target.type==='text') ok();
+      if(e.key==='Escape') close(null);
+    });
+    overlay.addEventListener('click', e=>{ if(e.target===overlay) close(null); });
+    refresh();
+    requestAnimationFrame(()=> overlay.classList.add('show'));
+    if(!catsOnly && !editing) setTimeout(()=> $('#dish-name').focus(), 50);
   });
 }
 
@@ -2917,12 +3164,12 @@ function buildWeekHTML(startDate){
       const customDinner = state.mealOverrides[todayKey+'-dinner-custom'] || '';
       const displayName = customDinner || r.name;
       const feas = getFeasibility(todayDinner);
-      const feasLabel = feas===100 ? 'Pots fer-ho ja ✓' : feas>=50 ? `${feas}% disponible` : 'Falta comprar';
+      const feasLabel = feas===null ? '' : feas===100 ? 'Pots fer-ho ja ✓' : feas>=50 ? `${feas}% disponible` : 'Falta comprar';
       html += `<div class="today-card" data-open-today="1">
         <div class="today-feasibility">${feasLabel}</div>
         <div class="today-kicker">Sopar d'avui</div>
         <div class="today-title">${esc(displayName)}</div>
-        <div class="today-meta">${customDinner ? '' : `<span>🕐 ${r.time} min</span>`}${(()=>{const p=DESSERTS[getDessert(todayKey,'dinner')];return p?`<span>${dessertEmoji(p.cats)} ${esc(p.name)}</span>`:''})()}</div>
+        <div class="today-meta">${customDinner || !r.time ? '' : `<span>🕐 ${r.time} min</span>`}${(()=>{const p=DESSERTS[getDessert(todayKey,'dinner')];return p?`<span>${dessertEmoji(p.cats)} ${esc(p.name)}</span>`:''})()}</div>
       </div>`;
     } else {
       html += `<div class="today-card empty">
@@ -2986,7 +3233,7 @@ function buildWeekHTML(startDate){
           <div class="meal-name">${esc(lunchDisplayName)}${customLunch?' <span style="font-size:9px;color:var(--muted);font-weight:500">EDITAT</span>':''}</div>
           ${lunchPostre ? `<div class="meal-postre">${dessertEmoji(lunchPostre.cats)} Postres: ${esc(lunchPostre.name)}</div>` : ''}
           <div class="meal-meta">
-            <span>${state.mealOverrides[key+'-lunch-where']||('Casa · '+r.time+' min')}</span>
+            <span>${state.mealOverrides[key+'-lunch-where']||('Casa'+(r.time?' · '+r.time+' min':''))}</span>
             ${fb.amount?`<span class="meal-status">· ${statusLabel(fb.amount)}</span>`:''}
             ${fb.comment?'<span class="meal-status">· 💬</span>':''}
           </div>
@@ -3013,7 +3260,7 @@ function buildWeekHTML(startDate){
           <div class="meal-name">${esc(dinnerDisplayName)}${isFav&&!customDinner?'<span class="fav-star">★</span>':''}${(isOverride||customDinner)?' <span style="font-size:9px;color:var(--muted);font-weight:500">EDITAT</span>':''}</div>
           ${(()=>{const p=DESSERTS[getDessert(key,'dinner')];return p?`<div class="meal-postre">${dessertEmoji(p.cats)} Postres: ${esc(p.name)}</div>`:''})()}
           <div class="meal-meta">
-            <span>${state.mealOverrides[key+'-dinner-where']||('Casa · '+r.time+' min')}</span>
+            <span>${state.mealOverrides[key+'-dinner-where']||('Casa'+(r.time?' · '+r.time+' min':''))}</span>
             ${feasHtml ? `· ${feasHtml}` : ''}
             ${fb.amount?`<span class="meal-status">· ${statusLabel(fb.amount)}</span>`:''}
             ${fb.comment?'<span class="meal-status">· 💬</span>':''}
@@ -3187,7 +3434,9 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
       <button class="edit-btn" id="edit-lunch">${override?'✎ EDITAR DINAR':'✎ EDITAR DINAR · DEMANAR NOU SOPAR'}</button>`;
   } else {
     const r = RECIPES[recipeKey];
-    if(r){
+    if(r && r.custom && !r.ingredients.length){
+      html += `<div class="why">Plat de casa, sense recepta desada. Pots afegir-hi ingredients amb «Editar plat».</div>`;
+    } else if(r){
       html += `<div class="section-title">Ingredients</div><ul class="ingredients">`;
       r.ingredients.forEach(ing=>{
         const have = haveIngredient(ing.n);
@@ -3198,13 +3447,20 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
         </li>`;
       });
       html += `</ul>`;
-      html += `<div class="section-title">Preparació</div>`;
+      if(r.steps.length) html += `<div class="section-title">Preparació</div>`;
       r.steps.forEach((s,i)=>{
         html += `<div class="recipe-step">
           <div class="recipe-num">${String(i+1).padStart(2,'0')}</div>
           <div class="recipe-text">${esc(s)}</div>
         </div>`;
       });
+    }
+    // Què hi falta perquè l'àpat sigui complet
+    if(r && !state.mealOverrides[dateKey+'-'+type+'-custom']){
+      const sc = getSchoolMenu(dateKey);
+      const ref = type!=='dinner' ? [] : (sc && !sc.festiu) ? (sc.cats||[]) : (RECIPES[storedWeekendLunchId(dateKey)]?.cats||[]);
+      const sides = mealSides(recipeKey, ref);
+      if(sides.length) html += `<div class="why">${sides.map(esc).join('<br>')}</div>`;
     }
     // Postres proposats per l'app (dinars lliures i tots els sopars)
     const pid = getDessert(dateKey, type);
@@ -3214,7 +3470,8 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
         <div class="postre-box" id="postre-box" data-postre="${pid}">
           ${dessertEmoji(p.cats)} <span id="postre-name">${esc(p.name)}</span>
           <button class="postre-swap" id="postre-swap">↻ canviar</button>
-        </div>`;
+        </div>
+        <div class="postre-tip" id="postre-tip">${esc(p.tip||'')}</div>`;
     }
   }
 
@@ -3222,7 +3479,7 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
   if(!isSchool && recipeKey){
     const school = getSchoolMenu(dateKey);
     const lunchCats = school?.cats || [];
-    const allRecipes = Object.entries(RECIPES);
+    const allRecipes = Object.entries(RECIPES).filter(([id])=>isProposable(id));
 
     // ── ON MENGEM? ──
     const whereKey = dateKey + '-' + type + '-where';
@@ -3237,6 +3494,7 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
     // Botó editar àpat (sempre visible per poder registrar àpat diferent)
     const customMeal = state.mealOverrides[dateKey+'-'+type+'-custom'] || '';
     html += `<button class="edit-btn" id="edit-dinner-where">✎ ${customMeal ? 'ÀPAT: '+esc(customMeal.toUpperCase()) : 'HEM MENJAT ALTRA COSA'}</button>`;
+    if(RECIPES[recipeKey]?.custom) html += `<button class="edit-btn" id="edit-dish">✎ EDITAR PLAT · ${RECIPES[recipeKey].retired?'NO ES PROPOSA':'ES PROPOSA'}</button>`;
 
     const weekUsed = getWeekDinners(weekStart);
     const favorites = getFavorites();
@@ -3254,7 +3512,7 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
       .filter(x => x.complements && !x.isInWeek);
 
     // Ordenar: primer favorites, després feasibilitat, després temps
-    const sortKey = x => -(x.isFav?1000:0) - x.feas + x.time/100;
+    const sortKey = x => -(x.isFav?1000:0) - (x.feas||0) + x.time/100;
     recommended.sort((a,b) => sortKey(a) - sortKey(b));
     recommended = recommended.slice(0,8);
 
@@ -3273,9 +3531,9 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
         const fav = x.isFav?' <span style="color:var(--gold,#c89860)">★</span>':'';
         const feasCls = x.feas===100?'full':x.feas>=50?'partial':'none';
         const feasIcon = x.feas===100?'✓':'';
-        s += `<button class="alt-btn ${x.id===recipeKey?'selected':''}" data-alt-id="${x.id}" data-name="${x.r.name.toLowerCase()}">
-          <span class="alt-name">${icon} ${x.r.name}${fav}</span>
-          <span class="alt-meta">🕐 ${x.time} min · <span class="feasibility ${feasCls}" style="padding:0;background:none">${feasIcon} ${x.feas}%</span></span>
+        s += `<button class="alt-btn ${x.id===recipeKey?'selected':''}" data-alt-id="${x.id}" data-name="${esc(x.r.name.toLowerCase())}">
+          <span class="alt-name">${icon} ${esc(x.r.name)}${x.r.custom?' · de casa':''}${fav}</span>
+          <span class="alt-meta">${x.time?`🕐 ${x.time} min · `:''}<span class="feasibility ${feasCls}" style="padding:0;background:none">${feasIcon} ${x.feas===null?'':x.feas+'%'}</span></span>
         </button>`;
       });
       s += '</div></div>';
@@ -3295,6 +3553,12 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
 
   // Feedback
   const fbKey = dateKey + '-' + type;
+  // Desa quin plat es valora, perquè un canvi de menú no l'atribueixi a un altre.
+  const fbEntry = () => {
+    const f = state.feedback[fbKey] = state.feedback[fbKey] || {};
+    if(!isSchool && RECIPES[recipeKey] && !state.mealOverrides[fbKey+'-custom']) f.plat = recipeKey;
+    return f;
+  };
   const fb = state.feedback[fbKey] || {};
 
   html += `<div class="section-title">Com ha anat</div>
@@ -3378,6 +3642,7 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
       const p = DESSERTS[nou];
       box.childNodes[0].textContent = dessertEmoji(p.cats) + ' ';
       document.getElementById('postre-name').textContent = p.name;
+      document.getElementById('postre-tip').textContent = p.tip || '';
       haptic('light');
       scheduleSave();
       renderWeek();
@@ -3387,52 +3652,45 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
   body.querySelectorAll('[data-alt-id]').forEach(b => {
     b.addEventListener('click', () => {
       const newRecipe = b.dataset.altId;
-      state.mealOverrides[dateKey + '-' + type] = newRecipe;
-      // Si havia escrit un àpat manual, eliminar-lo perquè ara és una recepta
-      delete state.mealOverrides[dateKey + '-' + type + '-custom'];
-      // Recàlcul automàtic en cascada: en canviar un DINAR (escola/cap de
-      // setmana) cal recalcular els sopars posteriors perquè es complementin.
-      if(type === 'lunch'){
-        const ym = dateKey.substring(0,7);
-        // Per a un dinar proposat per l'app (dia lliure), l'override es desa
-        // també sota la clau que llegeix el render i la generació.
-        if(isFreeDay(dateKey)){
-          state.mealOverrides[dateKey+'-lunch-recipe'] = newRecipe;
-          if(state.menus?.[ym]) state.menus[ym].weekendLunches[dateKey] = newRecipe;
-        }
-        cascadeRecompute(dateKey);
-      }
+      setMeal(dateKey, type, newRecipe);
       scheduleSave();
       closeModal();
       setTimeout(() => openModal(dateKey, type, newRecipe, false), 300);
     });
   });
 
-  // Editar sopar quan mengem fora
-  const editDinnerWhereEl = document.getElementById('edit-dinner-where');
-  if(editDinnerWhereEl){
-    editDinnerWhereEl.addEventListener('click', async () => {
-      const current = state.mealOverrides[dateKey+'-'+type+'-custom'] || '';
-      const nou = await appPrompt('Quin àpat has fet?', current, 'Ex: pizza, sopar dels avis...');
-      if(nou !== null){
-        const val = nou.trim();
-        if(val){
-          state.mealOverrides[dateKey+'-'+type+'-custom'] = val;
-          document.getElementById('m-title').textContent = val;
-          document.getElementById('m-time').innerHTML = '';
-          editDinnerWhereEl.textContent = '✎ ÀPAT: ' + val.toUpperCase();
-        } else {
-          // Si esborra el text, restaura el plat original
-          delete state.mealOverrides[dateKey+'-'+type+'-custom'];
-          const r = RECIPES[recipeKey];
-          if(r) document.getElementById('m-title').textContent = r.name;
-          editDinnerWhereEl.textContent = '✎ HEM MENJAT ALTRA COSA';
-        }
-        scheduleSave();
-        toast(val ? 'Àpat actualitzat ✓' : 'Restaurat el plat original');
-      }
-    });
-  }
+  // «Hem menjat altra cosa»: apunta el plat i, si es vol, el desa per proposar-lo
+  document.getElementById('edit-dinner-where')?.addEventListener('click', async () => {
+    const customKey = dateKey+'-'+type+'-custom';
+    const res = await appDish({title:'Quin àpat heu fet?', name: state.mealOverrides[customKey] || ''});
+    if(!res) return;
+    let id = recipeKey;
+    if(!res.name){
+      delete state.mealOverrides[customKey];           // esborrar el text restaura el plat
+    } else if(res.save){
+      id = saveDish(res);
+      setMeal(dateKey, type, id);
+      Object.keys(state.menus||{}).filter(m => m >= todayKey().substring(0,7)).sort().forEach(m => regenerateMonth(m));
+    } else {
+      state.mealOverrides[customKey] = res.name;       // només per a aquest dia
+    }
+    scheduleSave();
+    toast(!res.name ? 'Restaurat el plat original' : res.save ? 'Plat desat: el proposaré més endavant ✓' : 'Àpat apuntat ✓');
+    closeModal();
+    setTimeout(()=> openModal(dateKey, type, id, false), 350);
+  });
+  document.getElementById('edit-dish')?.addEventListener('click', async () => {
+    const d = state.dishes[recipeKey];
+    if(!d) return;
+    const res = await appDish({title:'Editar plat', name:d.name, cats:d.cats, ingredients:d.ingredients, propose:d.propose, editing:true});
+    if(!res || !res.name) return;
+    state.dishes = cleanDishes({...state.dishes, [recipeKey]:{name:res.name, cats:res.cats, ingredients:res.ingredients, propose:res.save}});
+    syncDishes();
+    scheduleSave();
+    toast('Plat actualitzat ✓');
+    closeModal();
+    setTimeout(()=> openModal(dateKey, type, recipeKey, false), 350);
+  });
 
   // Restore
   const restoreEl = document.getElementById('restore-btn');
@@ -3450,7 +3708,7 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
   body.querySelectorAll('[data-fb-sat]').forEach(b=>{
     b.addEventListener('click',()=>{
       const v = b.dataset.fbSat;
-      state.feedback[fbKey] = state.feedback[fbKey]||{};
+      fbEntry();
       state.feedback[fbKey].sat = state.feedback[fbKey].sat===v?null:v;
       scheduleSave();
       haptic('light');
@@ -3460,7 +3718,7 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
   body.querySelectorAll('[data-fb-amt]').forEach(b=>{
     b.addEventListener('click',()=>{
       const v = b.dataset.fbAmt;
-      state.feedback[fbKey] = state.feedback[fbKey]||{};
+      fbEntry();
       state.feedback[fbKey].amount = state.feedback[fbKey].amount===v?null:v;
       scheduleSave();
       haptic('light');
@@ -3468,7 +3726,7 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
     });
   });
   document.getElementById('m-note').addEventListener('input',(e)=>{
-    state.feedback[fbKey] = state.feedback[fbKey]||{};
+    fbEntry();
     state.feedback[fbKey].comment = e.target.value;
     scheduleSave();
   });
@@ -3482,7 +3740,11 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
         state.mealOverrides[dateKey+'-lunch'] = val;
         // Si el dinar real canvia, n'inferim les categories i sobreescrivim les
         // de l'escola per a aquest dia, perquè el sopar es recalculi bé.
-        const inferred = inferCustomMealCats(val);
+        let inferred = inferCustomMealCats(val);
+        if(!inferred.length){
+          const res = await appDish({title:'No reconec el plat. Què porta?', name:val, catsOnly:true});
+          inferred = res ? res.cats : [];
+        }
         if(inferred.length){
           const ym = dateKey.substring(0,7);
           if(state.menus?.[ym]?.school?.[dateKey]){
@@ -3491,7 +3753,7 @@ function openModal(dateKey, type, recipeKey, isSchool, jumpToAlts=false){
         }
         cascadeRecompute(dateKey);
         scheduleSave();
-        toast('Dinar i sopars actualitzats ✓');
+        toast(inferred.length ? 'Dinar i sopars actualitzats ✓' : 'Dinar apuntat, sense recalcular els sopars', !inferred.length);
         closeModal();
         renderWeek();
       }
@@ -3914,7 +4176,7 @@ function renderStats(){
     html += `<div class="section-title">Últims comentaris</div>`;
     fbEntries.forEach(([k,fb])=>{
       const dateKey = k.replace('-dinner','');
-      const dinnerKey = state.mealOverrides[k] || getDefaultDinner(dateKey);
+      const dinnerKey = fb.plat || state.mealOverrides[k] || getDefaultDinner(dateKey);
       const name = dinnerKey && RECIPES[dinnerKey] ? RECIPES[dinnerKey].name : dateKey;
       const emojis={encantat:'😍',bé:'🙂',poc:'😐',no:'🚫'};
       html += `<div style="padding:10px 12px;background:var(--paper);border:1px solid var(--line);border-radius:10px;margin-bottom:6px">
@@ -4078,7 +4340,7 @@ async function tryLogin(){
   try{
     const data = validateState(await apiGet());
     localStorage.setItem('aina_auth', key);
-    Object.assign(state, data);
+    applyState(data);
     baseState = JSON.parse(JSON.stringify(state));
     localCache.write(state);
     document.getElementById('login').style.display='none';
@@ -4107,7 +4369,7 @@ document.getElementById('share-btn')?.addEventListener('click',()=>{
     if(dinnerKey && RECIPES[dinnerKey]){
       const r = RECIPES[dinnerKey];
       const where = state.mealOverrides[key+'-dinner-where'];
-      lines.push(`*${DAY_NAMES[d.getDay()]}* · ${where||r.name}${where?'':' ('+r.time+' min)'}`);
+      lines.push(`*${DAY_NAMES[d.getDay()]}* · ${where||r.name}${where||!r.time?'':' ('+r.time+' min)'}`);
     }
   }
   const text = lines.join('\n');
@@ -4504,10 +4766,7 @@ window.addEventListener('appinstalled',()=>{
     document.getElementById('ptr-text').textContent = 'Sincronitzant...';
     indicator.classList.add('pulling');
     try{
-      const data = validateState(await apiGet());
-      Object.assign(state, data);
-      baseState = JSON.parse(JSON.stringify(state));
-      localCache.write(state);
+      await pullState();
       haptic('success');
       renderWeek();
     }catch(e){ haptic('error'); }
@@ -4550,7 +4809,10 @@ if(window.visualViewport){
   // 1. Carregar caché local primer per renderitzar ràpid (UX)
   const cached = localCache.read();
   if(cached?.state){
-    Object.assign(state, validateState(cached.state));
+    applyState(validateState(cached.state));
+    // Canvis fets sense connexió en una sessió anterior: encara s'han de pujar.
+    baseState = cached.base ? validateState(cached.base) : JSON.parse(JSON.stringify(state));
+    pendingSave = !!cached.pending;
     document.getElementById('login').style.display='none';
     document.getElementById('app').style.display='flex';
     setSync('caché local');
@@ -4559,16 +4821,10 @@ if(window.visualViewport){
 
   // 2. Intentar carregar del Gist i actualitzar
   try{
-    const remote = validateState(await apiGet());
-    // Si el remot és més recent (o no hi havia caché), substituïm
-    if(!cached || (remote.updatedAt||0) > (cached.state?.updatedAt||0)){
-      Object.assign(state, remote);
-      localCache.write(state);
-    }
-    baseState = JSON.parse(JSON.stringify(state));
+    await pullState();
     document.getElementById('login').style.display='none';
     document.getElementById('app').style.display='flex';
-    setSync('OK');
+    if(!pendingSave) setSync('OK');
     renderWeek();
   }catch(e){
     if(e.message==='AUTH'){
