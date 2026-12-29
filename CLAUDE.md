@@ -1,6 +1,6 @@
 # Àpats Aina
 
-PWA familiar per planificar els àpats de l'Aina: menú escolar del mes, sopars i dinars de cap de setmana i vacances proposats automàticament, postres de temporada, valoracions, inventari, llista de la compra i tiquets. Un sol `index.html` (HTML + CSS + JS, sense build), publicat amb GitHub Pages des de `main`.
+PWA familiar per planificar els àpats de l'Aina: menú escolar del mes, sopars i dinars de cap de setmana i vacances proposats automàticament, postres de temporada, valoracions, inventari, llista de la compra i tiquets. Un sol `index.html` (HTML + CSS + JS, sense build), més el manifest i les icones, publicat amb GitHub Pages des de `main`.
 
 **Idioma:** respon sempre en català, curt i directe. La interfície és en català.
 
@@ -13,7 +13,8 @@ PWA familiar per planificar els àpats de l'Aina: menú escolar del mes, sopars 
 - Plats propis: `state.dishes` (`{"meu-…": {name, cats, ingredients, propose}}`). `syncDishes()` els injecta a `RECIPES` amb `custom:true`; `saveDish()` els desa des de la fitxa `appDish()`; `placeOwnDishes()` els fa lloc en mesos ja generats o importats.
 - `ALGO_V`: cal pujar-lo quan canviïn les regles o el catàleg; els mesos sense menú escolar es refan un cop a partir de l'endemà.
 - Sincronia: un GitHub Gist (`GIST_ID`, fitxer `state.json`) amb `apiGet()` / `apiPut()`, reintents (`fetchWithRetry`), fusió a tres bandes i dia a dia (`mergeStates(base, local, remote)`) i còpia local `aina_state_cache_v1` (amb `base` i `pending`, per pujar en reobrir el que s'ha fet sense connexió). `pushState()` **sempre** llegeix i fusiona abans d'escriure; si no pot llegir, no escriu. `validateState()` sanitza el que arriba.
-- Manifest de la PWA generat inline al `<head>`. No hi ha service worker.
+- PWA: `manifest.webmanifest` i icones a `icones/` (no en moguis el manifest; si canvia una icona, canvia-li el nom de fitxer perquè Chrome la detecti). No hi ha service worker.
+- Logo: un sol dibuix, `<symbol id="logo-plat">` al començament del `<body>`; `icones/logo.svg` n'és la versió sobre fons oliva.
 
 ## Regles de l'algoritme (no es canvien sense que Francesc ho demani)
 
